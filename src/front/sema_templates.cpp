@@ -3302,9 +3302,12 @@ bool Parser::expand_pattern_arg(Vec<TArg>& v, bool value, const TParamDef* tp, b
             continue;
         }
         saw_ellipsis_ = false;
+        // naming a type in an expanded pack must not instantiate it, as in the unexpanded case
+        bool sv_lazy = exchange(decl_types_lazy_, decl_types_lazy_ || !in_runtime());
         bool sv_targ = exchange(in_type_arg_, in_type_arg_ || in_runtime());
         Type* t = type_name();
         in_type_arg_ = sv_targ;
+        decl_types_lazy_ = sv_lazy;
         saw_ellipsis_ = false;
         pop_scope();
         undo_renames(rmark);
