@@ -5218,7 +5218,11 @@ void Parser::file_scope_asm() {
             Var* v = static_cast<Var*>(e->p);
             if (Type* t = v->ty; t->kind == TypeKind::Array && t->count < 0 && t->base->size > 0 && !v->has_init)
                 v->ty = Types::array(t->base, i64((bytes.size() + t->base->size - 1) / t->base->size));
-            if (v->has_init && commons.contains(name)) return bytes.clear(), af.data_refs.resize(refs_from), name.clear();
+            if (v->has_init && commons.contains(name)) {
+                for (auto& [l, off] : block_labels) af.data[l] = {v, off};
+                block_labels.clear(), bytes.clear(), af.data_refs.resize(refs_from), name.clear();
+                return;
+            }
             if (v->has_init && weaks.contains(name)) {
                 name += ".weak" + std::to_string(file);
                 e = nullptr;
