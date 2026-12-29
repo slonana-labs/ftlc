@@ -5419,7 +5419,8 @@ void Parser::file_scope_asm() {
         if (dir == ".section" || dir == ".pushsection") {
             if (dir == ".pushsection") pushed.push_back(sec);
             StringView sn = trim(arg.substr(0, arg.find(',')));
-            usize quote = arg.find('"');
+            if (sn.size() > 1 && sn.front() == '"' && sn.back() == '"') sn = sn.substr(1, sn.size() - 2);
+            usize comma = arg.find(','), quote = comma == StringView::npos ? comma : arg.find('"', comma);
             StringView flags = quote != StringView::npos ? arg.substr(quote) : StringView();
             flags = flags.substr(0, flags.find('"', 1));
             auto defines_label = [&](StringView b) {
