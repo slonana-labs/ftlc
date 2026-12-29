@@ -35,7 +35,18 @@ static String packed(const String& lit) {
         char c = lit[i];
         if (c == '\\') {
             c = lit[++i];
-            c = c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c == '0' ? '\0' : c;
+            if (c == 'x') {
+                u32 x = 0;
+                for (usize k = 0; k < 2 && i + 2 < lit.size(); ++k) {
+                    char h = lit[i + 1] | 0x20;
+                    if (h >= '0' && h <= '9') x = x * 16 + (h - '0'), ++i;
+                    else if (h >= 'a' && h <= 'f') x = x * 16 + (h - 'a' + 10), ++i;
+                    else break;
+                }
+                c = char(x);
+            } else {
+                c = c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c == '0' ? '\0' : c;
+            }
         }
         if (n < 8) v |= (unsigned long long)u8(c) << (8 * n);
     }
@@ -45,7 +56,17 @@ static String packed(const String& lit) {
 // statements: printing, calls without parentheses, `x(I64)` casts
 static void statements(const Unit& u, Toks& t) {
     for (usize i = 0; i < t.size() && t[i].kind != K::End; ++i) {
+        // a `:` ends a case label when `case` or `default` starts its statement
+        auto label = [&] {
+            if (!i || !t[i - 1].is(":")) return false;
+            for (usize k = i - 1; k-- > 0;) {
+                if (t[k].is("case") || t[k].is("default")) return true;
+                if (t[k].is(";") || t[k].is("{") || t[k].is("?")) break;
+            }
+            return false;
+        };
         bool first = !i || t[i - 1].is(";") || t[i - 1].is("{") || t[i - 1].is("}") || t[i - 1].is("else")
+                     || t[i - 1].is("do") || label()
                      || (t[i - 1].is(")") && [&] {
                             usize o = open_of(t, i - 1);
                             return o && (t[o - 1].is("if") || t[o - 1].is("while") || t[o - 1].is("for"));
@@ -66,8 +87,9 @@ static void statements(const Unit& u, Toks& t) {
             i += 4;
             continue;
         }
-        if (t[i].kind == K::Ident && has(u.funcs, t[i].text) && t[i + 1].is(";")
-            && (first || t[i - 1].is("return") || t[i - 1].is("="))) {
+        // a function's name alone is a call anywhere; `&name` is its address
+        if (t[i].kind == K::Ident && has(u.funcs, t[i].text) && !t[i + 1].is("(")
+            && !(i && (t[i - 1].is("&") || t[i - 1].is(".") || t[i - 1].is("->") || u.type(t[i - 1])))) {
             splice(t, i + 1, i + 1, {punct("(", t[i].at), punct(")", t[i].at)});
             continue;
         }
@@ -118,6 +140,8 @@ void provide(const FileIn& in, Out& out) {
             if (t[i].is(bad)) return in.error(t[i].at, "HolyC '" + String(bad) + "' is not supported", u32(bad.size()));
         if (t[i].is("`")) return in.error(t[i].at, "the HolyC power operator ` is not supported");
         if (t[i].is("Print")) t[i].text = "__hc_print";
+        if (t[i].is("TRUE") || t[i].is("FALSE")) t[i].text = t[i].is("TRUE") ? "true" : "false";
+        if (t[i].is("#")) return in.error(t[i].at, "HolyC preprocessor lines are not supported");
         if (t[i].kind == K::Char) t[i].text = packed(t[i].text);
         if (t[i].is("class") || t[i].is("union")) u.classes.push_back(t[i + 1].text);
     }
@@ -128,15 +152,40 @@ void provide(const FileIn& in, Out& out) {
         for (++n; t[n].is("*"); ++n) {}
         if (t[n].kind == K::Ident && t[n + 1].is("(")) u.funcs.push_back(t[n].text);
     }
-    // HolyC reads 5<i<10 as a range test; C++ would not
-    for (usize i = 0, seen = 0; t[i].kind != K::End; ++i) {
+    // HolyC reads 5<i<10 as a range test, and binds shifts and then & ^ | tighter than C does:
+    // refuse what C++ would read differently. Brackets start an expression of their own.
+    struct Seen {
+        bool relational, compare, shift, mul, add, bits;
+    };
+    Vec<Seen> stack;
+    Seen seen{};
+    for (usize i = 0; t[i].kind != K::End; ++i) {
         const String& s = t[i].text;
-        if (s == "<" || s == ">" || s == "<=" || s == ">=") {
-            if (seen++) return in.error(t[i].at, "HolyC chained comparisons are not supported: write a && b");
-        } else if (s == "(" || s == ")" || s == "[" || s == "]" || s == "{" || s == "}" || s == ";" || s == "," || s == "&&"
-                   || s == "||" || s == "=" || s == "?" || s == ":") {
-            seen = 0;
+        bool binary = i && (t[i - 1].kind == K::Number || t[i - 1].kind == K::Char || t[i - 1].is(")") || t[i - 1].is("]")
+                            || (t[i - 1].kind == K::Ident && !u.type(t[i - 1]) && !t[i - 1].is("return")));
+        if (s == "(" || s == "[") {
+            stack.push_back(seen), seen = {};
+        } else if (s == ")" || s == "]") {
+            if (!stack.empty()) seen = stack.back(), stack.pop_back();
+        } else if (s == "{" || s == "}" || s == ";" || s == "," || s == "&&" || s == "||" || s == "=" || s == "?"
+                   || s == ":" || s == "+=" || s == "-=") {
+            seen = {};
+        } else if (s == "<" || s == ">" || s == "<=" || s == ">=") {
+            if (seen.relational) return in.error(t[i].at, "HolyC chained comparisons are not supported: write a && b");
+            seen.relational = seen.compare = true;
+        } else if (s == "==" || s == "!=") {
+            seen.compare = true;
+        } else if (s == "<<" || s == ">>") {
+            seen.shift = true;
+        } else if (binary && (s == "*" || s == "/" || s == "%")) {
+            seen.mul = true;
+        } else if (binary && (s == "+" || s == "-")) {
+            seen.add = true;
+        } else if (binary && (s == "&" || s == "|" || s == "^")) {
+            seen.bits = true;
         }
+        if ((seen.shift && (seen.mul || seen.add)) || (seen.bits && (seen.add || seen.compare)))
+            return in.error(t[i].at, "HolyC orders these operators differently from C: add parentheses");
     }
     Toks decls, body;
     for (Item it : items(t)) {

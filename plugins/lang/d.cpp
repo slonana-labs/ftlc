@@ -33,6 +33,7 @@ struct Unit {
 // whether the token ends an expression, so `~` after it joins and `[` after it indexes
 static bool ends_value(const Unit& u, const Tk& k) {
     if (k.kind == K::Str || k.kind == K::Number || k.kind == K::Char || k.is(")") || k.is("]")) return true;
+    if (k.text.starts_with("__d::Lit")) return false;
     return k.kind == K::Ident && !u.type(k) && !k.is("return") && !k.is("case") && !k.is("in") && !k.is("else");
 }
 // the first token of the postfix expression that ends just before i
@@ -42,7 +43,7 @@ static usize primary(const Toks& t, usize i) {
         if (t[b].is(")") || t[b].is("]")) {
             b = open_of(t, b);
             if (b && (t[b - 1].kind == K::Ident || t[b - 1].is(")") || t[b - 1].is("]")) && !t[b - 1].is("if")
-                && !t[b - 1].is("while") && !t[b - 1].is("return")) { --b; continue; }
+                && !t[b - 1].is("while") && !t[b - 1].is("return") && !t[b - 1].is("__cast")) { --b; continue; }
         } else if (b >= 2 && (t[b - 1].is(".") || t[b - 1].is("->") || t[b - 1].is("::"))) {
             b -= 2;
             continue;
@@ -112,7 +113,10 @@ static void simple(Unit& u, Toks& t, const String& own_struct) {
                 continue;
             }
         }
-        if (k.is("cast") && t[i + 1].is("(")) continue;
+        // kept until expressions(): `~` after a cast is a complement, not a join
+        if (k.is("cast") && t[i + 1].is("(")) k.text = "__cast";
+        if (k.kind == K::Number && k.text.size() > 1 && k.text[0] == '0' && k.text[1] >= '0' && k.text[1] <= '9')
+            return u.no(k, "a number with a leading zero");
         r.push_back(k);
     }
     pad(r, u32(u.in.bytes.size()));
@@ -125,6 +129,15 @@ static void types(Unit& u, Toks& t) {
             if (t[i].is(n.from) && (!i || !t[i - 1].is("."))) {
                 t[i].text = String(n.to);
                 if (!u.has(u.types, t[i].text)) u.types.push_back(t[i].text);
+                break;
+            }
+    // int.max, ulong.min
+    for (usize i = 0; t[i].kind != K::End; ++i)
+        for (const Names& n : builtin)
+            if (t[i].is(n.to) && t[i + 1].is(".") && (t[i + 2].is("max") || t[i + 2].is("min"))) {
+                if (t[i].text == "float" || t[i].text == "double" || t[i].text == "long double") return u.no(t[i + 2], "a floating type's .max and .min");
+                Tk k = word((t[i + 2].is("max") ? "__d::max_of<" : "__d::min_of<") + t[i].text + ">", t[i].at);
+                splice(t, i, i + 3, {k});
                 break;
             }
     // const(T) and immutable(T)
@@ -179,7 +192,8 @@ static void expressions(Unit& u, Toks& t) {
     }
     for (usize i = 1; t[i].kind != K::End; ++i) {
         if (t[i].is("~=")) t[i].text = "+=";
-        else if (t[i].is("~") && ends_value(u, t[i - 1])) {
+        else if (t[i].is("~") && ends_value(u, t[i - 1])
+                 && !(t[i - 1].is(")") && open_of(t, i - 1) && t[open_of(t, i - 1) - 1].is("__cast"))) {
             t[i].text = "+";
             // two literals cannot be added in C++
             if (t[i - 1].kind == K::Str) {
@@ -201,28 +215,35 @@ static void expressions(Unit& u, Toks& t) {
                 else if (t[k].is(":")) return u.no(t[k], "associative array literal");
             if (m == i + 1) splice(t, i, m + 1, {punct("{", at), punct("}", at)});
             else {
-                t[m] = punct(")", t[m].at);
-                splice(t, i, i + 1, {word("__d::lit", at), punct("(", at)});
+                // a braced list, so the elements are evaluated left to right
+                t[m] = punct("}", t[m].at);
+                splice(t, m + 1, m + 1, {punct("(", at), punct(")", at)});
+                splice(t, i, i + 1, {word("__d::Lit", at), punct("{", at)});
             }
             continue;
         }
         usize b = primary(t, i), dots = 0;
-        Toks base = slice(t, b, i);
+        bool dollar_lo = false, dollar_hi = false;
+        int parens = 0;
         for (usize k = i + 1; k < m; ++k) {
-            if (t[k].is("$")) {
-                Toks len{punct("(", t[k].at)};
-                append(len, base);
-                len.push_back(punct(")", t[k].at)), len.push_back(punct(".", t[k].at));
-                len.push_back(word("length", t[k].at)), len.push_back(punct("(", t[k].at)), len.push_back(punct(")", t[k].at));
-                splice(t, k, k + 1, len);
-                k += len.size() - 1, m += len.size() - 1;
-            } else if (t[k].is("[") || t[k].is("(")) {
-                continue;
-            } else if (t[k].is("..")) {
-                dots = k;
-            }
+            if (t[k].is("[")) k = match(t, k);  // its `$` is its own, taken when the loop reaches it
+            else if (t[k].is("(")) ++parens;
+            else if (t[k].is(")")) --parens;
+            else if (t[k].is("..") && !parens) dots = k;
+            else if (t[k].is("$")) (dots ? dollar_hi : dollar_lo) = true, t[k] = word("__n", t[k].at);
         }
+        // `$` becomes the parameter of a lambda, so the array is evaluated once
+        auto wrap = [&](usize from, usize to) {
+            splice(t, to, to, {word("); }", at)});
+            splice(t, from, from, {word("[&](unsigned long __n) { return (", at)});
+            m += 2;
+        };
+        if (dollar_hi) wrap(dots + 1, m);
+        if (dollar_lo) wrap(i + 1, dots ? dots : m), dots += dots ? 2 : 0;
         if (dots || m == i + 1) {
+            const String& after = t[m + 1].text;
+            if (after == "=" || after == "+=" || after == "-=" || after == "*=" || after == "/=")
+                return u.no(t[m + 1], "assignment to a slice");
             if (dots) t[dots] = punct(",", t[dots].at);
             t[m] = punct(")", t[m].at);
             splice(t, i, i + 1, dots ? Toks{punct(",", at)} : Toks{});
@@ -251,6 +272,8 @@ static void expressions(Unit& u, Toks& t) {
             t[i + 1].text = "{", t[m].text = "}";
         }
     }
+    for (usize i = 0; t[i].kind != K::End; ++i)
+        if (t[i].is("__cast")) splice(t, i, i + 1, {});
 }
 
 static void loops(Unit& u, Toks& t) {
@@ -275,26 +298,18 @@ static void loops(Unit& u, Toks& t) {
             if (v.size() == 1) r.push_back(word("auto", at));
             else append(r, slice(v, 0, v.size() - 1));
         };
+        for (const Toks& v : vars)
+            if (v.empty()) return u.no(t[i], "foreach without a variable");
         if (dots) {
-            if (vars.size() != 1) return u.no(t[i], "foreach with two variables over a range");
-            Tk name = vars[0].back();
-            Toks lo = slice(t, semi + 1, dots), hi = slice(t, dots + 1, m);
+            if (vars.size() != 1 || ref) return u.no(t[i], "this foreach over a range");
+            // the bounds are read once and the variable is a copy, as in D
             type_of(vars[0]);
-            r.push_back(name), r.push_back(punct("=", at));
-            if (vars[0].size() == 1) r.push_back(word("true", at)), r.push_back(punct("?", at));
-            r.push_back(punct("(", at));
-            append(r, back ? hi : lo);
-            if (vars[0].size() == 1) {
-                r.push_back(punct(")", at)), r.push_back(punct(":", at)), r.push_back(punct("(", at));
-                append(r, back ? lo : hi);
-            }
-            r.push_back(punct(")", at)), r.push_back(punct(";", at)), r.push_back(name);
-            if (back) r.push_back(punct("--", at)), r.push_back(punct(">", at));
-            else r.push_back(punct("<", at));
-            r.push_back(punct("(", at));
-            append(r, back ? lo : hi);
-            r.push_back(punct(")", at)), r.push_back(punct(";", at));
-            if (!back) r.push_back(punct("++", at)), r.push_back(name);
+            r.push_back(vars[0].back()), r.push_back(punct(":", at));
+            r.push_back(word(back ? "__d::rrange" : "__d::range", at)), r.push_back(punct("(", at));
+            append(r, slice(t, semi + 1, dots));
+            r.push_back(punct(",", at));
+            append(r, slice(t, dots + 1, m));
+            r.push_back(punct(")", at));
         } else {
             if (back) return u.no(t[i], "foreach_reverse over an array");
             Toks agg = slice(t, semi + 1, m);
@@ -328,6 +343,18 @@ static void parameters(Toks& t) {
         usize e = i + 1;
         while (t[e].kind != K::End && !t[e].is(",") && !t[e].is(")") && !t[e].is("="))
             e = t[e].is("(") || t[e].is("[") ? match(t, e) + 1 : e + 1;
+        // an `out` parameter starts from its default value
+        if (t[i].is("out")) {
+            usize body = e;
+            for (int depth = 0; t[body].kind != K::End; ++body)
+                if (t[body].is("(")) ++depth;
+                else if (t[body].is(")") && !depth--) break;
+            while (t[body].kind != K::End && !t[body].is("{") && !t[body].is(";")) ++body;
+            if (t[body].is("{")) {
+                Tk name = t[e - 1];
+                splice(t, body + 1, body + 1, {name, punct("=", name.at), punct("{", name.at), punct("}", name.at), punct(";", name.at)});
+            }
+        }
         splice(t, e - 1, e - 1, {punct("&", t[i].at)});
         if (in) t[i] = word("const", t[i].at);
         else splice(t, i, i + 1, {});
@@ -341,6 +368,10 @@ static void constants(Unit& u, Toks& t) {
         if (manifest) t[i].text = "constexpr";
         if ((manifest || t[i].is("const")) && t[i + 1].kind == K::Ident && !u.type(t[i + 1]) && t[i + 2].is("="))
             splice(t, i + 1, i + 1, {word("auto", t[i].at)});
+        // `auto s = "x"` is a D string, not a C pointer
+        if (t[i].is("auto") && (!i || (!t[i - 1].is("const") && !t[i - 1].is("constexpr"))) && t[i + 1].kind == K::Ident
+            && t[i + 2].is("=") && t[i + 3].kind == K::Str && t[i + 4].is(";"))
+            t[i].text = "__d::string";
     }
 }
 
@@ -370,10 +401,17 @@ static void initialize(Unit& u, Toks& t) {
         for (++k; t[k].is("!") || t[k].is("*");)
             if (t[k].is("!")) k = t[k + 1].is("(") ? match(t, k + 1) + 1 : k + 2;
             else ++k;
-        while (t[k].kind == K::Ident && (t[k + 1].is(";") || t[k + 1].is(","))) {
-            splice(t, k + 1, k + 1, {punct("{", t[k].at), punct("}", t[k].at)});
-            if (!t[k + 3].is(",")) break;
-            k += 4;
+        while (t[k].kind == K::Ident) {
+            usize sep = k + 1;
+            if (t[sep].is(";") || t[sep].is(",")) {
+                splice(t, sep, sep, {punct("{", t[k].at), punct("}", t[k].at)});
+                sep += 2;
+            } else if (t[sep].is("=")) {
+                while (t[sep].kind != K::End && !t[sep].is(",") && !t[sep].is(";"))
+                    sep = t[sep].is("(") || t[sep].is("[") || t[sep].is("{") ? match(t, sep) + 1 : sep + 1;
+            }
+            if (!t[sep].is(",")) break;
+            for (k = sep + 1; t[k].is("*"); ++k) {}
         }
     }
 }
@@ -412,7 +450,8 @@ void provide(const FileIn& in, Out& out) {
     if (!u.failed) parameters(t), constants(u, t), initialize(u, t), expressions(u, t);
     if (u.failed) return;
 
-    Toks decls, protos, rest;
+    // types and constants, then prototypes, then struct bodies: a method may call any function
+    Toks decls, protos, structs, rest;
     String printers;
     String entry = stem(in.path) + "_main";
     for (Item it : items(t)) {
@@ -421,7 +460,8 @@ void provide(const FileIn& in, Out& out) {
         if (part[0].is("struct") || part[0].is("enum") || part[0].is("using")) {
             usize p = 0;
             while (p < part.size() && !part[p].is("(") && !part[p].is("{")) ++p;
-            if (part[0].is("struct") && p < part.size() && part[p].is("(")) {
+            bool generic = part[0].is("struct") && p < part.size() && part[p].is("(");
+            if (generic) {
                 part.push_back({K::End, String(), at});
                 usize m = match(part, p);
                 Toks head = templ(u, part, p, m);
@@ -431,6 +471,17 @@ void provide(const FileIn& in, Out& out) {
             }
             if (part.back().is("}")) part.push_back(punct(";", at));
             if (part[0].is("enum")) printers += names_of(part);
+            if (part[0].is("struct") && !generic && part.size() > 1) {
+                append(decls, {part[0], part[1], punct(";", at)});
+                append(structs, part);
+            } else {
+                append(decls, part);
+            }
+            continue;
+        }
+        bool literal = part[0].is("constexpr");
+        for (const Tk& k : part) literal &= !k.is("(");
+        if (literal) {
             append(decls, part);
             continue;
         }
@@ -478,11 +529,11 @@ void provide(const FileIn& in, Out& out) {
     }
     emit(out, decls);
     if (!printers.empty()) out.code(printers, 0);
-    emit(out, protos), emit(out, rest);
+    emit(out, protos), emit(out, structs), emit(out, rest);
 }
 
 }
 
 FTLC_PLUGIN({.name = "dlang", .providers = {".d"}, .provide = Ftl::Plugins::Dlang::provide,
              .support = Ftl::Plugins::Dlang::support,
-             .support_headers = {"cstdio", "cstdlib", "cstring", "map", "memory", "string", "type_traits", "utility"}});
+             .support_headers = {"cerrno", "cstdio", "cstdlib", "map", "memory", "string", "type_traits", "utility"}});

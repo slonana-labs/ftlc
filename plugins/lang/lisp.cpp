@@ -53,6 +53,7 @@ struct Compiler {
         String name;
         int tag;
         bool used;
+        bool function = false;
     };
     Vec<Block> blocks;
     int next_tag = 0, next_temp = 0;
@@ -103,10 +104,13 @@ struct Compiler {
         if (s[i] == '\'' || (s[i] == '#' && i + 1 < s.size() && s[i + 1] == '\'')) {
             StringView head = s[i] == '\'' ? "quote" : "function";
             i += s[i] == '\'' ? 1 : 2;
+            if (++depth > 200) return fail(b, "forms nest too deeply"), false;
             f.kind = F::List;
             f.list.push_back({F::Symbol, String(head), b, {}});
             f.list.emplace_back();
-            return read(f.list.back());
+            bool ok = read(f.list.back());
+            --depth;
+            return ok;
         }
         if (s[i] == '"') {
             f.kind = F::Str;
@@ -129,9 +133,25 @@ struct Compiler {
             else if (f.text[k] == '.') ++dots;
             else ++other;
         f.kind = digits && !other && !dots ? F::Int : digits && !other && dots == 1 ? F::Float : F::Symbol;
+        if (f.kind == F::Float && f.text.back() == '.') f.kind = F::Int, f.text.pop_back(), dots = 0;
+        if (f.kind == F::Symbol && exponent(f.text)) f.kind = F::Float;
         if (f.kind == F::Int && digits > 18) return fail(b, "bignums are not supported"), false;
-        if (f.kind == F::Float && f.text.back() == '.') f.kind = F::Int, f.text.pop_back();
+        // Lisp numbers are decimal; a leading zero would make C++ read them as octal
+        if (f.kind == F::Int) {
+            usize z = f.text[0] == '-' || f.text[0] == '+' ? 1 : 0;
+            while (f.text.size() > z + 1 && f.text[z] == '0') f.text.erase(z, 1);
+        }
         return true;
+    }
+    // 1e5, -1.5e-3
+    static bool exponent(const String& s) {
+        usize k = s[0] == '-' || s[0] == '+' ? 1 : 0, digits = 0, e = 0;
+        for (; k < s.size() && ((s[k] >= '0' && s[k] <= '9') || s[k] == '.'); ++k) digits += s[k] != '.';
+        if (!digits || k == s.size() || s[k] != 'e') return false;
+        ++k;
+        if (k < s.size() && (s[k] == '-' || s[k] == '+')) ++k;
+        for (; k < s.size() && s[k] >= '0' && s[k] <= '9'; ++k) ++e;
+        return e && k == s.size();
     }
 
     static String mangle(const String& s, const char* prefix) {
@@ -159,9 +179,11 @@ struct Compiler {
             return "__cl::sym(" + quoted(upcase(f.text)) + ")";
         case F::List: break;
         }
+        usize n = f.list.size(), tail = 0;
+        if (n >= 3 && f.list[n - 2].is(".")) tail = 2;
         String r = "__cl::list_of({";
-        for (const Form& x : f.list) r += datum(x) + ",";
-        return r + "})";
+        for (usize k = 0; k < n - tail; ++k) r += datum(f.list[k]) + ",";
+        return r + "}" + (tail ? ", " + datum(f.list[n - 1]) : String()) + ")";
     }
 
     // the value of the last form, after the others
@@ -213,7 +235,8 @@ struct Compiler {
             if (p.is("&rest")) {
                 if (k + 2 != params.list.size()) return fail(p.at, "&rest takes one last variable");
                 const Form& q = params.list[++k];
-                r += "__cl::Var " + mangle(q.text, "l_") + " = __cl::var(__cl::rest_of(a, " + std::to_string(n + most) + "));";
+                if (q.kind != F::Symbol || has(globals, q.text)) return fail(q.at, "bad &rest parameter");
+                r +="__cl::Var " + mangle(q.text, "l_") + " = __cl::var(__cl::rest_of(a, " + std::to_string(n + most) + "));";
                 inner.push_back(q.text), rest = true;
                 continue;
             }
@@ -233,19 +256,23 @@ struct Compiler {
     };
     static Body body_of(const Vec<Form>& v, usize from) { return {v, from}; }
     String block(const String& name, Body b, const Vec<String>& scope) {
-        blocks.push_back({name, next_tag++, false});
+        int id = next_tag++;
+        blocks.push_back({name, id, false, true});
         String code = "return " + body(b.v, b.from, scope) + ";";
         Block done = blocks.back();
         blocks.pop_back();
         if (!done.used) return code;
-        return "try {" + code + "} catch (__cl::Return& r) { if (r.tag != " + std::to_string(done.tag)
+        String tag = "tag" + std::to_string(id);
+        return "const long long " + tag + " = ++__cl::tags; try {" + code + "} catch (__cl::Return& r) { if (r.tag != " + tag
                + ") throw; return r.value; }";
     }
     String leave(u32 at, const String& name, const String& value) {
         for (usize k = blocks.size(); k-- > 0;)
             if (blocks[k].name == name) {
                 blocks[k].used = true;
-                return "([&]() -> __cl::V { throw __cl::Return{" + std::to_string(blocks[k].tag) + ", " + value + "}; }())";
+                // nil blocks are loops; their tags are negative so they never meet a function's
+                String tag = blocks[k].function ? "tag" + std::to_string(blocks[k].tag) : std::to_string(-1 - blocks[k].tag);
+                return "([&]() -> __cl::V { throw __cl::Return{" + tag + ", " + value + "}; }())";
             }
         return fail(at, "no enclosing block named " + name);
     }
@@ -253,22 +280,24 @@ struct Compiler {
     String let(const Form& f, const Vec<String>& scope, bool sequential) {
         if (f.list.size() < 2 || f.list[1].kind != F::List) return fail(f.at, "let needs a binding list");
         Vec<String> inner = scope;
-        String r = "([&]() -> __cl::V {", names;
+        String r = "([&]() -> __cl::V {", names, close;
         for (const Form& b : f.list[1].list) {
             const Form& name = b.kind == F::List && !b.list.empty() ? b.list[0] : b;
             if (name.kind != F::Symbol) return fail(b.at, "bad binding");
             if (has(globals, name.text)) return fail(b.at, "rebinding the special variable " + name.text + " is not supported");
             String init = b.kind == F::List && b.list.size() > 1 ? expr(b.list[1], sequential ? inner : scope) : "__cl::nil()";
             if (sequential) {
+                // a scope per binding, so let* may bind a name twice
                 r += "__cl::V t" + std::to_string(next_temp) + " = " + init + ";";
-                r += "__cl::Var " + mangle(name.text, "l_") + " = __cl::var(t" + std::to_string(next_temp++) + ");";
+                r += "{ __cl::Var " + mangle(name.text, "l_") + " = __cl::var(t" + std::to_string(next_temp++) + ");";
+                close += "}";
             } else {
                 r += "__cl::V t" + std::to_string(next_temp) + " = " + init + ";";
                 names += "__cl::Var " + mangle(name.text, "l_") + " = __cl::var(t" + std::to_string(next_temp++) + ");";
             }
             inner.push_back(name.text);
         }
-        return r + names + "return " + body(f.list, 2, inner) + ";}())";
+        return r + names + "return " + body(f.list, 2, inner) + ";" + close + "}())";
     }
 
     String setf_one(const Form& place, const String& value, const Vec<String>& scope) {
@@ -287,6 +316,22 @@ struct Compiler {
                        + "; return __cl::puthash(k[0], k[1], " + value + "); }())";
         }
         return fail(place.at, "setf of this place is not supported");
+    }
+
+    // incf, decf, push and pop read and write one place: its subforms are evaluated once
+    template <class Make> String once(const Form& place, const Vec<String>& scope, Make make) {
+        Form p = place;
+        Vec<String> inner = scope;
+        String binds;
+        if (p.kind == F::List)
+            for (usize k = 1; k < p.list.size(); ++k) {
+                if (p.list[k].kind != F::List) continue;
+                String name = "%t" + std::to_string(next_temp++);
+                binds += "__cl::Var " + mangle(name, "l_") + " = __cl::var(" + expr(p.list[k], inner) + ");";
+                p.list[k] = {F::Symbol, name, p.list[k].at, {}};
+                inner.push_back(name);
+            }
+        return "([&]() -> __cl::V {" + binds + "return " + make(p, inner) + ";}())";
     }
 
     // (do ((var init step)...) (end-test result...) body...)
@@ -325,7 +370,7 @@ struct Compiler {
         blocks.pop_back();
         if (done.used)
             return "([&]() -> __cl::V { try {" + r + loop + result + "} catch (__cl::Return& x) { if (x.tag != "
-                   + std::to_string(done.tag) + ") throw; return x.value; }}())";
+                   + std::to_string(-1 - done.tag) + ") throw; return x.value; }}())";
         return "([&]() -> __cl::V {" + r + loop + result + "}())";
     }
 
@@ -341,12 +386,15 @@ struct Compiler {
             blocks.pop_back();
             if (!done.used) return "([&]() -> __cl::V {" + inner + "}())";
             return "([&]() -> __cl::V { try {" + inner + "} catch (__cl::Return& r) { if (r.tag != "
-                   + std::to_string(done.tag) + ") throw; return r.value; } }())";
+                   + std::to_string(-1 - done.tag) + ") throw; return r.value; } }())";
         }
         if (v.size() < 5 || v[2].kind != F::Symbol) return fail(f.at, "unsupported loop form");
+        if (has(globals, v[2].text)) return fail(v[2].at, "rebinding the special variable " + v[2].text + " is not supported");
         Vec<String> inner = scope;
         inner.push_back(v[2].text);
         String var = mangle(v[2].text, "l_"), head;
+        // every loop is a nil block, so (return) leaves this one
+        blocks.push_back({"nil", next_tag++, false});
         usize k = 3;
         if (v[k].is("in")) {
             head = "for (const __cl::V& x : __cl::items(" + expr(v[k + 1], scope) + ")) { __cl::Var " + var
@@ -370,7 +418,12 @@ struct Compiler {
         else if (v[k].is("count"))
             before = "long long acc = 0;", step = "if (__cl::truth(" + e + ")) ++acc;", result = "__cl::num(acc)";
         else return fail(v[k].at, "loop supports do, collect, sum and count");
-        return "([&]() -> __cl::V {" + before + head + when + "{" + step + "}} return " + result + ";}())";
+        Block done = blocks.back();
+        blocks.pop_back();
+        String code = before + head + when + "{" + step + "}} return " + result + ";";
+        if (!done.used) return "([&]() -> __cl::V {" + code + "}())";
+        return "([&]() -> __cl::V { try {" + code + "} catch (__cl::Return& r) { if (r.tag != " + std::to_string(-1 - done.tag)
+               + ") throw; return r.value; } }())";
     }
 
     String expr(const Form& f, const Vec<String>& scope) {
@@ -439,17 +492,24 @@ struct Compiler {
         }
         if (h.is("incf") || h.is("decf")) {
             if (!at_least(2)) return "";
-            String by = v.size() > 2 ? expr(v[2], scope) : "__cl::num(1)";
-            return setf_one(v[1], String("__cl::") + (h.is("incf") ? "add" : "sub") + "({" + expr(v[1], scope) + ", "
-                                      + by + "})", scope);
+            return once(v[1], scope, [&](const Form& p, const Vec<String>& s) {
+                String by = v.size() > 2 ? expr(v[2], s) : "__cl::num(1)";
+                return setf_one(p, String("__cl::") + (h.is("incf") ? "add" : "sub") + "({" + expr(p, s) + ", " + by + "})", s);
+            });
         }
-        if (h.is("push"))
-            return at_least(3) ? setf_one(v[2], "__cl::cons_({" + expr(v[1], scope) + ", " + expr(v[2], scope) + "})", scope) : "";
+        if (h.is("push")) {
+            if (!at_least(3)) return "";
+            String item = expr(v[1], scope);
+            return once(v[2], scope, [&](const Form& p, const Vec<String>& s) {
+                return setf_one(p, "__cl::cons_({" + item + ", " + expr(p, s) + "})", s);
+            });
+        }
         if (h.is("pop")) {
             if (!at_least(2)) return "";
-            String p = expr(v[1], scope);
-            return "([&]() -> __cl::V { __cl::V l = " + p + "; (void)" + setf_one(v[1], "__cl::cdr(l)", scope)
-                   + "; return __cl::car(l);}())";
+            return once(v[1], scope, [&](const Form& p, const Vec<String>& s) {
+                return "([&]() -> __cl::V { __cl::V l = " + expr(p, s) + "; (void)" + setf_one(p, "__cl::cdr(l)", s)
+                       + "; return __cl::car(l);}())";
+            });
         }
         if (h.is("return-from"))
             return at_least(2) ? leave(f.at, v[1].text, v.size() > 2 ? expr(v[2], scope) : "__cl::nil()") : "";
@@ -459,11 +519,12 @@ struct Compiler {
                 return fail(f.at, "bad " + h.text);
             Vec<String> inner = scope;
             const String& name = v[1].list[0].text;
+            if (has(globals, name)) return fail(f.at, "rebinding the special variable " + name + " is not supported");
             inner.push_back(name);
-            String var = mangle(name, "l_"), head;
+            String var = mangle(name, "l_"), head, count;
             if (h.is("dotimes"))
-                head = "for (long long n = 0, e = __cl::integer(" + expr(v[1].list[1], scope)
-                       + "); n < e; ++n) { __cl::Var " + var + " = __cl::var(__cl::num(n));";
+                head = "for (long long n = 0; n < e; ++n) { __cl::Var " + var + " = __cl::var(__cl::num(n));",
+                count = "const long long e = __cl::integer(" + expr(v[1].list[1], scope) + ");";
             else
                 head = "for (const __cl::V& x : __cl::items(" + expr(v[1].list[1], scope) + ")) { __cl::Var " + var
                        + " = __cl::var(x);";
@@ -474,12 +535,13 @@ struct Compiler {
             blocks.pop_back();
             String result = "__cl::nil()";
             if (v[1].list.size() > 2) {
-                String r = "([&]() -> __cl::V { __cl::Var " + var + " = __cl::var(__cl::nil());";
+                String at_end = h.is("dotimes") ? "__cl::num(e > 0 ? e : 0)" : "__cl::nil()";
+                String r = "([&]() -> __cl::V { __cl::Var " + var + " = __cl::var(" + at_end + ");";
                 result = r + "return " + expr(v[1].list[2], inner) + ";}())";
             }
-            if (!done.used) return "([&]() -> __cl::V {" + head + "return " + result + ";}())";
-            return "([&]() -> __cl::V { try {" + head + "} catch (__cl::Return& r) { if (r.tag != "
-                   + std::to_string(done.tag) + ") throw; return r.value; } return " + result + ";}())";
+            if (!done.used) return "([&]() -> __cl::V {" + count + head + "return " + result + ";}())";
+            return "([&]() -> __cl::V {" + count + "try {" + head + "} catch (__cl::Return& r) { if (r.tag != "
+                   + std::to_string(-1 - done.tag) + ") throw; return r.value; } return " + result + ";}())";
         }
         if (h.is("case")) {
             if (!at_least(2)) return "";
@@ -489,6 +551,7 @@ struct Compiler {
                 const Form& keys = v[k].list[0];
                 String test;
                 if (keys.is("t") || keys.is("otherwise")) test = "true";
+                else if (keys.is("nil")) test = "false";  // an empty list of keys
                 else if (keys.kind == F::List) {
                     test = "false";
                     for (const Form& one : keys.list) test += " || __cl::eql_(k, " + datum(one) + ")";

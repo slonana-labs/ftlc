@@ -32,7 +32,7 @@ struct Obj {
   std::vector<V> vec;
 };
 using Var = std::shared_ptr<V>;
-struct Return { int tag; V value; };
+struct Return { long long tag; V value; };
 
 [[noreturn]] inline void die(const std::string& m) { std::fprintf(stderr, "lisp error: %s\n", m.c_str()); std::exit(1); }
 inline V make(T t) { V v{std::make_shared<Obj>()}; v.p->t = t; return v; }
@@ -113,7 +113,7 @@ inline std::string show(const V& v, bool readable) {
       for (char c : o.s) { if (c == '"' || c == '\\') s += '\\'; s += c; }
       return s + "\"";
     }
-    case T::Sym: return o.s;
+    case T::Sym: return !readable && o.s[0] == ':' ? o.s.substr(1) : o.s;
     case T::Fun: return "#<FUNCTION>";
     case T::Table: return "#<HASH-TABLE>";
     case T::Cons: break;
@@ -154,13 +154,14 @@ inline V sub(const Args& a) {
   }
   return r;
 }
+inline void fits(long long x, long long y) { if (y == -1 && (unsigned long long)x == 1ull << 63) die("integer overflow (no bignums)"); }
 inline V div(const Args& a) {
   V r = arg(a, 0);
   if (a.size() == 1) r = num(1);
   for (unsigned long i = a.size() == 1 ? 0 : 1; i < a.size(); ++i) {
     if (real(a[i]) == 0) die("division by zero");
     if (floats(r, a[i])) r = flo(real(r) / real(a[i]));
-    else if (integer(r) % integer(a[i])) die("ratios are not supported: use floor, truncate or a float");
+    else if (fits(integer(r), integer(a[i])), integer(r) % integer(a[i])) die("ratios are not supported: use floor, truncate or a float");
     else r = num(integer(r) / integer(a[i]));
   }
   return r;
@@ -192,6 +193,7 @@ inline V divide(const Args& a, bool down) {
     double q = real(a[0]) / real(d);
     return num((long long)(down ? std::floor(q) : std::trunc(q)));
   }
+  fits(integer(a[0]), integer(d));
   long long x = integer(a[0]), y = integer(d), q = x / y;
   if (down && x % y && ((x < 0) != (y < 0))) --q;
   return num(q);
@@ -263,6 +265,7 @@ inline V reverse(const Args& a) {
 inline V length(const Args& a) {
   arity(a, 1, 1);
   if (is(a[0], T::Str)) return num((long long)a[0].p->s.size());
+  if (is(a[0], T::Vec)) return num((long long)a[0].p->vec.size());
   return num((long long)items(a[0]).size());
 }
 inline V nthcdr(const Args& a) {
@@ -390,17 +393,34 @@ inline V& element(const V& v, const V& i) {
 }
 inline V aref(const Args& a) { arity(a, 2, 2); return element(a[0], a[1]); }
 
-inline std::string key(const V& v) { return std::to_string(v.p ? (int)v.p->t : -1) + show(v, true); }
-inline V make_hash_table(const Args&) { return make(T::Table); }
+// eql by default: numbers and symbols by value, everything else by identity; :test equal by contents
+inline std::string key(const V& v, bool equal) {
+  if (!v.p) return "n";
+  T t = v.p->t;
+  bool by_value = t == T::Int || t == T::Float || t == T::Sym || (equal && (t == T::Str || t == T::Cons));
+  return std::to_string((int)t) + (by_value ? show(v, true) : std::to_string((unsigned long long)v.p.get()));
+}
+inline V make_hash_table(const Args& a) {
+  V h = make(T::Table);
+  if (!a.empty()) {
+    if (a.size() != 2 || !is(a[0], T::Sym) || a[0].p->s != ":TEST") die("make-hash-table: only :test is supported");
+    bool equal = is(a[1], T::Fun) ? truth(call(a[1], {str("a"), str("a")})) : is(a[1], T::Sym) && a[1].p->s == "EQUAL";
+    h.p->i = equal;
+  }
+  return h;
+}
 inline Obj& table(const V& v) { if (!is(v, T::Table)) die("not a hash table"); return *v.p; }
 inline V gethash(const Args& a) {
   arity(a, 2, 3);
-  auto& m = table(a[1]).table;
-  auto it = m.find(key(a[0]));
+  Obj& h = table(a[1]);
+  auto& m = h.table;
+  auto it = m.find(key(a[0], h.i));
   return it != m.end() ? it->second.second : a.size() > 2 ? a[2] : nil();
 }
-inline V puthash(const V& k, const V& h, const V& v) { table(h).table[key(k)] = {k, v}; return v; }
-inline V remhash(const Args& a) { arity(a, 2, 2); return boolean(table(a[1]).table.erase(key(a[0]))); }
+inline V puthash(const V& k, const V& h, const V& v) { Obj& t = table(h); t.table[key(k, t.i)] = {k, v}; return v; }
+inline V remhash(const Args& a) { arity(a, 2, 2); Obj& t = table(a[1]); return boolean(t.table.erase(key(a[0], t.i))); }
+// each entry into a function gets its own tag, so return-from leaves the activation that made it
+inline long long tags = 0;
 inline V hash_table_count(const Args& a) { arity(a, 1, 1); return num((long long)table(a[0]).table.size()); }
 
 inline V concatenate(const Args& a) {

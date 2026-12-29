@@ -38,13 +38,16 @@ and code they accept may still differ in the cases below. Examples: `tests/plugi
 
 **D.** Structs, templates, `enum`, `alias`, slices, `~` and `~=`, `int[string]` maps, `foreach`, `ref`, `out`,
 `in` parameters, `writeln`, `writef`, `format`, `to`, `assert`. No classes, exceptions, delegates, mixins,
-`version`, `scope`, UFCS, ranges, `std.algorithm`, the `in` operator or `^^`. `import` lines are ignored.
+`version`, `scope`, UFCS, ranges, `std.algorithm`, the `in` operator, `^^` or slice assignment. `import` lines are ignored.
 Differences: a map iterates in key order; arguments of your own functions are not evaluated strictly left to
-right; signed overflow is undefined; `float` starts at 0, not NaN; reading a missing map key adds it instead
+right; signed overflow is undefined; `float` starts at 0, not NaN; an array you append to keeps sharing with its
+copies where D might move it; a map that was never written is shared when passed around; `%.2s` of a number and
+widths on arrays format differently; reading a missing map key adds it instead
 of stopping.
 
 **HolyC.** Top-level code, string and char printing, calls without parentheses, `class`, `union`, postfix
-casts, `Print`. No `asm`, exceptions, `lock`, `` ` `` or chained comparisons. Arithmetic on narrow types follows
+casts, `Print`. No `asm`, exceptions, `lock`, `` ` ``, preprocessor or chained comparisons, and no mix of
+operators that HolyC orders differently from C without parentheses. Arithmetic on narrow types follows
 C++, not HolyC's 64-bit rule. There is no TempleOS library.
 
 **Common Lisp.** `defun` with `&optional` and `&rest`, `defvar`, closures, `let`, `setf`, `if`, `cond`, `case`,
