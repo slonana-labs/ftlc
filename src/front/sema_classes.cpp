@@ -2681,7 +2681,7 @@ Type* Parser::class_body(Type* st, u32 name) {
         }
         bool is_dtor = is(Tok::Tilde);
         usize ck = 1;
-        if (cxx() && peek().kind == Tok::Ident && peek().sym == ctor_name && peek(1).kind == Tok::Lt && sd->tmpl) {
+        if (cxx() && peek().kind == Tok::Ident && peek().sym == ctor_name && peek(1).kind == Tok::Lt) {
             usize sv = pos_;
             next();
             skip_angles();
@@ -2695,7 +2695,7 @@ Type* Parser::class_body(Type* st, u32 name) {
                             && peek(ck + 1).kind != Tok::AmpAmp && !is_friend))) {
             if (is_dtor) next();
             next();
-            if (is(Tok::Lt) && sd->tmpl) skip_angles();
+            if (is(Tok::Lt)) skip_angles();
             Vec<Var*> params;
             SrcLoc at = peek().loc();
             Type* fty = declarator(void_type, nullptr, &params);

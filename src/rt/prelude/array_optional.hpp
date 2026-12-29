@@ -593,33 +593,34 @@ struct array {
   __ftl_rev<const T> rend() const { return __ftl_make_rev(&__a[0]); }
   __ftl_rev<const T> crbegin() const { return __ftl_make_rev(&__a[0] + N); }
   __ftl_rev<const T> crend() const { return __ftl_make_rev(&__a[0]); }
-  bool operator==(const array& o) const {
+  // Friends, not members: a derived class's own operator== must not hide these.
+  friend bool operator==(const array& a, const array& b) {
     if constexpr (__ftl_bits_eq<T> && N > 1 && (N >= 8 || N * sizeof(T) <= 16))
       if (!__builtin_is_constant_evaluated())
-        return __ftl_bits_same<N * sizeof(T)>((const char*)&__a[0], (const char*)&o.__a[0]);
+        return __ftl_bits_same<N * sizeof(T)>((const char*)&a.__a[0], (const char*)&b.__a[0]);
     for (unsigned long i = 0; i < N; i++)
-      if (!(__a[i] == o.__a[i])) return false;
+      if (!(a.__a[i] == b.__a[i])) return false;
     return true;
   }
-  bool operator<(const array& o) const requires __ftl_lt_el<T> {
+  friend bool operator<(const array& a, const array& b) requires __ftl_lt_el<T> {
     if constexpr (__ftl_bits_eq<T> && N >= 8)
       if (!__builtin_is_constant_evaluated()) {
-        unsigned long k = __ftl_first_diff<remove_cv_t<T>, N>(&__a[0], &o.__a[0]);
-        return k < N && __a[k] < o.__a[k];
+        unsigned long k = __ftl_first_diff<remove_cv_t<T>, N>(&a.__a[0], &b.__a[0]);
+        return k < N && a.__a[k] < b.__a[k];
       }
     for (unsigned long i = 0; i < N; i++)
-      if (int c = __ftl_lt_step(__a[i], o.__a[i])) return c < 0;
+      if (int c = __ftl_lt_step(a.__a[i], b.__a[i])) return c < 0;
     return false;
   }
-  auto operator<=>(const array& o) const requires requires(const T& x) { x < x; } {
+  friend auto operator<=>(const array& a, const array& b) requires requires(const T& x) { x < x; } {
     using R = decltype(__ftl_tup3w(declval<const T&>(), declval<const T&>()));
     if constexpr (__ftl_bits_eq<T> && N >= 8)
       if (!__builtin_is_constant_evaluated()) {
-        unsigned long k = __ftl_first_diff<remove_cv_t<T>, N>(&__a[0], &o.__a[0]);
-        return k < N ? __ftl_tup3w(__a[k], o.__a[k]) : R(strong_ordering::equal);
+        unsigned long k = __ftl_first_diff<remove_cv_t<T>, N>(&a.__a[0], &b.__a[0]);
+        return k < N ? __ftl_tup3w(a.__a[k], b.__a[k]) : R(strong_ordering::equal);
       }
     for (unsigned long i = 0; i < N; i++)
-      if (R c = __ftl_tup3w(__a[i], o.__a[i]); c != 0) return c;
+      if (R c = __ftl_tup3w(a.__a[i], b.__a[i]); c != 0) return c;
     return R(strong_ordering::equal);
   }
 };
