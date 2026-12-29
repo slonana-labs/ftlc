@@ -227,7 +227,7 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     }
   }
   void __grequest(unsigned long cnt) {
-    double need = (n ? n + 1 : 0) / __gmlf();
+    double need = (n + 1) / __gmlf();  // _M_bkt_for_elements(size + 1)
     unsigned long least = (unsigned long)need + ((double)(unsigned long)need < need);
     unsigned long old = go.resize, to = __gnext(cnt > least ? cnt : least);
     if (to != go.nb) __grehash(to);
@@ -1359,6 +1359,9 @@ template <class F> struct __ftl_ualloc : F {
     this->__mlf = o.__mlf;
     __tswap<false, false>(o);
     o.t.ls = this->t.ls;
+#ifdef __FTL_STRICT_STD
+    o.t.go.mlf = this->t.go.mlf;
+#endif
   }
   template <class Al> __ftl_ualloc(__ftl_ualloc&& o, const Al& a) : __ftl_ualloc(o.t.__h, o.t.__e, a) {
     this->__mlf = o.__mlf, this->t.ls = o.t.ls;

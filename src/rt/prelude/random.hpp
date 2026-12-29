@@ -319,6 +319,14 @@ template <class R, class G> double __ftl_canonical_for(G& g) {
     if ((R)c >= R(1)) c = 1 - __ftl_numeric_limits<R>::epsilon() / 2;
   return c;
 }
+// math in the precision of the argument, as libstdc++'s float overloads
+template <class X> X __ftl_dlog(X x) { if constexpr (is_same_v<X, float>) return __builtin_logf(x); else return log(x); }
+template <class X> X __ftl_dexp(X x) { if constexpr (is_same_v<X, float>) return __builtin_expf(x); else return exp(x); }
+template <class X> X __ftl_dtan(X x) { if constexpr (is_same_v<X, float>) return __builtin_tanf(x); else return tan(x); }
+template <class X, class Y> auto __ftl_dpow(X x, Y y) {
+  if constexpr (is_same_v<X, float> && is_same_v<Y, float>) return __builtin_powf(x, y);
+  else return pow(x, y);
+}
 // the uniform draw a distribution of T works with: libstdc++ stays in float for float
 template <class T, class G> auto __ftl_dist_canonical(G& g) {
 #ifdef __FTL_STRICT_STD
@@ -692,7 +700,7 @@ class exponential_distribution {
   explicit exponential_distribution(T l) : __l(l) {}
   T lambda() const { return __l; }
   void reset() {}
-  template <class G> T operator()(G& g) { return (T)(-log(1 - __ftl_dist_canonical<T>(g)) / __l); }
+  template <class G> T operator()(G& g) { return (T)(-__ftl_dlog(1 - __ftl_dist_canonical<T>(g)) / __l); }
   __FTL_DIST_PARAM1(exponential_distribution, T, lambda, 1, 0, numeric_limits<T>::max())
 };
 
@@ -1243,7 +1251,7 @@ template <class T = double> class lognormal_distribution {
   T m() const { return __m; }
   T s() const { return __s; }
   void reset() { __nd.reset(); }
-  template <class G> T operator()(G& g) { return exp(__s * __nd(g) + __m); }
+  template <class G> T operator()(G& g) { return __ftl_dexp(__s * __nd(g) + __m); }
   __FTL_DIST_PARAM2(lognormal_distribution, T, m, 0, T, s, 1, 0, numeric_limits<T>::max(), d.__nd)
 };
 template <class T = double> class gamma_distribution {
@@ -1269,11 +1277,11 @@ template <class T = double> class gamma_distribution {
       while (v <= 0);
       v = v * v * v;
       u = __ftl_canonical_lib<float>(g, 24);
-    } while (u > 1.0f - 0.0331 * n * n * n * n && log(u) > 0.5 * n * n + a1 * (1.0 - v + log(v)));
+    } while (u > 1.0f - 0.0331 * n * n * n * n && __builtin_logf(u) > 0.5 * n * n + a1 * (1.0 - v + __builtin_logf(v)));
     if (shape == __alpha) return a1 * v * __beta;
     do u = __ftl_canonical_lib<float>(g, 24);
     while (u == 0);
-    return pow(u, 1.0f / __alpha) * a1 * v * __beta;
+    return __builtin_powf(u, 1.0f / __alpha) * a1 * v * __beta;
   }
 #endif
   template <class G> T operator()(G& g) {
@@ -1422,7 +1430,7 @@ template <class T = double> class cauchy_distribution {
     T u;
     do u = __ftl_dist_canonical<T>(g);
     while (u == 0.5);
-    return __a + __b * tan((decltype(__ftl_dist_canonical<T>(g)))3.1415926535897932384626433832795029L * u);
+    return __a + __b * __ftl_dtan((decltype(__ftl_dist_canonical<T>(g)))3.1415926535897932384626433832795029L * u);
   }
   __FTL_DIST_PARAM2(cauchy_distribution, T, a, 0, T, b, 1, numeric_limits<T>::lowest(), numeric_limits<T>::max())
 };
@@ -1462,13 +1470,13 @@ template <class T = double> class fisher_f_distribution {
 template <class T = double> class weibull_distribution {
  public:
   __FTL_DIST_AB(weibull_distribution, 1)
-  template <class G> T operator()(G& g) { return __b * pow(-log(1 - __ftl_dist_canonical<T>(g)), 1 / __a); }
+  template <class G> T operator()(G& g) { return __b * __ftl_dpow(-__ftl_dlog(1 - __ftl_dist_canonical<T>(g)), 1 / __a); }
   __FTL_DIST_PARAM2(weibull_distribution, T, a, 1, T, b, 1, 0, numeric_limits<T>::max())
 };
 template <class T = double> class extreme_value_distribution {
  public:
   __FTL_DIST_AB(extreme_value_distribution, 0)
-  template <class G> T operator()(G& g) { return __a - __b * log(-log(1 - __ftl_dist_canonical<T>(g))); }
+  template <class G> T operator()(G& g) { return __a - __b * __ftl_dlog(-__ftl_dlog(1 - __ftl_dist_canonical<T>(g))); }
   __FTL_DIST_PARAM2(extreme_value_distribution, T, a, 0, T, b, 1, numeric_limits<T>::lowest(),
                     numeric_limits<T>::max())
 };

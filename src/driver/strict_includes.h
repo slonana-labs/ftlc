@@ -143,14 +143,19 @@ void check_core_includes(StringView src, const TextScan& scan) {
         for (auto& n : names) n.have |= std::ranges::find(n.from, h) != n.from.end();
     }
     auto ident = [](char c) { return Ftl::is_ident_char(c); };
-    u32 line = 1, cond = 0;  // names under a conditional may not be compiled at all
+    u32 line = 1, cond = 0, off = 0;  // names under a conditional may not be compiled at all
+    StringView guard;
+    auto blank_before = [&](usize i) {
+        while (i && (src[i - 1] == ' ' || src[i - 1] == '\t')) --i;
+        return !i || src[i - 1] == '\n';
+    };
     bool typedefs = src.find("typedef") != StringView::npos;  // such a program may declare the global names itself
     StringView last, before;
     for (usize i = 0; i < src.size(); ++i) {
         char c = src[i];
         if (c == '\n') { ++line; continue; }
         if (c == ' ' || c == '\t' || c == '\r') continue;
-        if (c == '#' && (i == 0 || src[i - 1] == '\n')) {  // directives name macros, not the library
+        if (c == '#' && blank_before(i)) {  // directives name macros, not the library
             usize at = i + 1;
             while (i + 1 < src.size() && (src[i + 1] != '\n' || src[i] == '\\')) line += src[++i] == '\n';
             auto word = [&] {
@@ -160,10 +165,20 @@ void check_core_includes(StringView src, const TextScan& scan) {
                 return src.substr(b, at - b);
             };
             StringView d = word();
-            if (d == "if" || d == "ifdef" || d == "ifndef") ++cond;
-            else if (d == "endif" && cond) --cond;
+            if (d == "if" || d == "ifdef" || d == "ifndef") {
+                ++cond;
+                StringView arg = word();
+                guard = d == "ifndef" && cond == 1 ? arg : StringView();
+                if (!off && d == "if" && arg == "0") off = cond;
+            }
+            else if ((d == "else" || d == "elif") && off == cond) off = 0;
+            else if (d == "endif" && cond) { if (off == cond) off = 0; --cond; }
             else if (d == "define")
-                for (StringView name = word(); auto& n : names) n.have |= !n.qualified && n.name == name;
+                for (StringView name = word(); auto& n : names) n.have |= !off && !n.qualified && n.name == name;
+            usize rest = src.find_first_not_of(" \t\r", at);
+            if (d == "define" && cond == 1 && !guard.empty() && src.substr(0, at).ends_with(guard)
+                && (rest == StringView::npos || src[rest] == '\n'))
+                cond = 0;  // an include guard: valueless define right after its ifndef
             continue;
         }
         if (c == '/' && i + 1 < src.size() && src[i + 1] == '/') {

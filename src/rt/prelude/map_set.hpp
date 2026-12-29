@@ -839,6 +839,9 @@ struct __ftl_assoc {
     requires(!__ord) : t(o.t.__h, o.t.__e), __mlf(o.__mlf) {
     __ftl_adl_swap(t, o.t);
     o.t.ls = t.ls;
+#ifdef __FTL_STRICT_STD
+    o.t.go.mlf = t.go.mlf;
+#endif
   }
   __ftl_assoc& operator=(const __ftl_assoc& o) {
     if constexpr (!__ord) {

@@ -21,6 +21,18 @@ int main() {
     r.insert(500), show(r);
     r.reserve(90), show(r);
   }
+  for (float f : {0.25f, 4.0f}) {
+    std::unordered_set<int> from;
+    from.max_load_factor(f);
+    for (int i = 0; i < 20; ++i) from.insert(i);
+    std::unordered_set<int> to = std::move(from);
+    for (int i = 0; i < 40; ++i) from.insert(i * 3);
+    show(from), show(to);
+  }
+  std::unordered_set<int> e;
+  e.max_load_factor(0.05f);
+  e.rehash(11);
+  e.insert(47), e.insert(30), e.insert(275), show(e);
   std::unordered_set<int> a{1, 2}, b;
   for (int i = 10; i < 40; ++i) b.insert(i);
   a.merge(b), show(a), show(b);
