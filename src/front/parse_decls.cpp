@@ -7483,6 +7483,24 @@ void Parser::global_var_init(u32 name, Type* ty, DeclSpec& ds, SrcLoc loc) {
     bool fresh = false;
     if (prev && prev->kind == EntryKind::Var && prev->depth == 0 && prev->ns == cur_ns_) {
         g = static_cast<Var*>(prev->p);
+        // Each file's declaration keeps its own type, as with separate compilation (blst declares a G1 generator
+        // as affine and defines it as a projective point). check_global_redecl rejects a mismatch within one file.
+        if (!in_runtime() && !ds.is_auto && g->ty->is_struct() && ty->is_struct() && !same_type(Types::unqual(g->ty), Types::unqual(ty))) {
+            if (g->alias) g = g->alias;
+            if (ds.is_extern && !init && !paren) {
+                Var* a = new_var(name, ty);
+                a->loc = loc;
+                a->global = true;
+                a->alias = g;
+                a->is_const = cxx() ? decl_const(ty, ds) : c_decl_const_;
+                g->referenced = g->addr_taken = g->written = true;
+                g->const_init = g->ro_image = false;
+                prog_.global_aliases.push_back(a);
+                const_cast<Entry*>(prev)->p = a;
+                return;
+            }
+            if (g->undefined) g->ty = ty, g->data().assign(ty->size, 0);
+        }
         unit_shared(g, loc);
         if (cxx() && tu_main_lines_ && ds.is_extern && !in_runtime() && !in_tu_main(loc)
             && any_of(tu_local_, [&](const Pair<u32, void*>& l) { return l.second == g; }))
