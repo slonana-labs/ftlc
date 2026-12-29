@@ -28,7 +28,10 @@ runtime code that the second one carries, as in [build from source](build.md). S
 `plugins/ftlc_plugins.inc` lists the plugins to build in. The script writes it with all eleven (dlang, holyc, lisp, json, csv,
 toml, sql, re, si, soa, layout) when it is missing: leave some out, or add your own, and run the script again.
 
-## D, HolyC and Common Lisp
+## D, HolyC and Common Lisp (experimental)
+
+**Experimental.** These translators are new, and reviews have found programs that built and gave wrong results.
+Do not rely on them for anything that matters; check the output against the real language.
 
 `__import("file.d")`, `__import("file.hc")` and `__import("file.lisp")` translate a source file to C++ while
 compiling. `main` of a D file is called `file_main()`; top-level statements of a HolyC or Lisp file run when
