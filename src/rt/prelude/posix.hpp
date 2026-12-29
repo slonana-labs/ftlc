@@ -773,6 +773,16 @@ char* getpass(const char* prompt) {
   if (fd >= 0) close(fd);
   return buf;
 }
+//@section-cr malloc.h
+struct mallinfo2 { unsigned long arena, ordblks, smblks, hblks, hblkhd, usmblks, fsmblks, uordblks, fordblks, keepcost; };
+// FTLC's allocator keeps no such statistics: every field is zero, and there is nothing to trim.
+struct mallinfo2 mallinfo2(void) { struct mallinfo2 m = {}; return m; }
+int malloc_trim(unsigned long pad) { return 0; }
+//@section-cr execinfo.h
+// No unwinder: a backtrace has no frames.
+int backtrace(void** buffer, int size) { return 0; }
+char** backtrace_symbols(void* const* buffer, int size) { return 0; }
+void backtrace_symbols_fd(void* const* buffer, int size, int fd) {}
 //@section * ?vector_size ?__vector_size__
 void __builtin_ftl_vop(long enc, void* d, const void* a, const void* b);
 void __builtin_ftl_vsplat(long lanes, void* d, long x);

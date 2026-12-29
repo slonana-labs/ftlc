@@ -94,3 +94,5 @@ does not support gives one error (the few noted below throw at run time instead)
   On macOS and Windows it uses the system's resolver.
 - Threads cannot be canceled (`pthread_cancel` returns `ENOSYS`); robust mutexes behave as normal ones; no
   `mq_notify` with `SIGEV_THREAD`.
+
+- `mallinfo2` returns zeros and `malloc_trim` does nothing; `backtrace` finds no frames.
