@@ -4452,12 +4452,12 @@ Type* Parser::declarator(Type* base, u32* name, Vec<Var*>* params, bool direct_i
                         Vec<Type*> types;
                         if (params)
                             for (const Var* p : *params) types.push_back(p->ty);
-                        const bool cycle = any_of(nx_open_, [&](const Pair<usize, Vec<Type*>>& o) {
-                            return o.first == at && std::ranges::equal(o.second, types, [&](Type* a, Type* b) { return same_type(a, b); });
+                        const bool cycle = any_of(nx_open_, [&](const Pair<Pair<usize, u64>, Vec<Type*>>& o) {
+                            return o.first.first == at && o.first.second == nx_spec_ && std::ranges::equal(o.second, types, [&](Type* a, Type* b) { return same_type(a, b); });
                         });
                         if (!defer_nx && cycle) ne = false;
                         else if (!defer_nx) {
-                            nx_open_.push_back({at, types});
+                            nx_open_.push_back({{at, nx_spec_}, types});
                             evaluated = nx_operand_at(params, packs, ne);
                             nx_open_.pop_back();
                         }

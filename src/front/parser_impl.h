@@ -527,6 +527,7 @@ struct ParseState {
     bool decl_types_lazy_ = false;
     bool in_type_arg_ = false;
     u32 targ_lists_ = 0;  // template argument lists being parsed
+    u32 targ_decl_owner_ = 0;  // class of the qualified declarator that follows the outermost list
     bool ref_return_ctx_ = false;
     Func* no_odr_use_fn_ = nullptr;
     Func* no_capture_fn_ = nullptr;
@@ -1395,7 +1396,7 @@ class Parser : TokenCursor, ParseState, SoftState {
     u32 plain_name(u32 sym);
     u32 plain_name_of(u32 sym);
     Vec<u32> plain_names_;
-    bool ns_scope_access();
+    bool ns_scope_access(const StructDef* sd);
     Vec<Pair<const StructDef*, const Type*>> copy_conversions_;
     Func* access_context();
     u32 access_asked_ = 0;
@@ -3780,7 +3781,8 @@ class Parser : TokenCursor, ParseState, SoftState {
     };
     Vec<NxDefer> nx_defer_;
     UnorderedMap<StructDef*, UnorderedMap<u32, Vec<Func*>>> nx_deferred_;
-    Vec<Pair<usize, Vec<Type*>>> nx_open_;  // noexcept operands being evaluated: position and parameter types
+    Vec<Pair<Pair<usize, u64>, Vec<Type*>>> nx_open_;  // noexcept operands being evaluated: position, specialization, parameter types
+    u64 nx_spec_ = 0;  // hash of the function specialization being instantiated
     bool nx_operand_at(Vec<Var*>* params, ListRef<u32> packs, bool& ne);
     u8 nx_names_member(usize at);
     bool nx_names_later_member(const LateNx& l, StructDef* sd, const UnorderedMap<u32, usize>* last);
