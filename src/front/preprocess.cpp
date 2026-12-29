@@ -904,6 +904,7 @@ static void header_gated_macros(I&& included, T&& text, F&& fn, N&& intm) {
              "LANDLOCK_ACCESS_NET_CONNECT_TCP (1ULL << 1)\nLANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET (1ULL << 0)\n"
              "LANDLOCK_SCOPE_SIGNAL (1ULL << 1)\n");
 #if !defined(FTL_OS_MACOS)
+    if (included("malloc.h")) text("M_MMAP_THRESHOLD (-3)\nM_TOP_PAD (-2)\nM_TRIM_THRESHOLD (-1)\nM_ARENA_MAX (-8)\n");
     if (included("sys/ioctl.h")) {
         text("BLKRRPART 0x125F\n");
         text("_IOC_NONE 0U\n_IOC_WRITE 1U\n_IOC_READ 2U\n_IOC_NRBITS 8\n_IOC_TYPEBITS 8\n_IOC_SIZEBITS 14\n"

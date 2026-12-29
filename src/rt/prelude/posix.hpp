@@ -778,6 +778,8 @@ struct mallinfo2 { unsigned long arena, ordblks, smblks, hblks, hblkhd, usmblks,
 // FTLC's allocator keeps no such statistics: every field is zero, and there is nothing to trim.
 struct mallinfo2 mallinfo2(void) { struct mallinfo2 m = {}; return m; }
 int malloc_trim(unsigned long pad) { return 0; }
+// glibc's tuning knob: nothing to tune here, so report that the setting was not applied.
+int mallopt(int param, int value) { return 0; }
 //@section-cr execinfo.h
 // No unwinder: a backtrace has no frames.
 int backtrace(void** buffer, int size) { return 0; }

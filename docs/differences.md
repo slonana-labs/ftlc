@@ -95,4 +95,4 @@ does not support gives one error (the few noted below throw at run time instead)
 - Threads cannot be canceled (`pthread_cancel` returns `ENOSYS`); robust mutexes behave as normal ones; no
   `mq_notify` with `SIGEV_THREAD`.
 
-- `mallinfo2` returns zeros and `malloc_trim` does nothing; `backtrace` finds no frames.
+- `mallinfo2` returns zeros, `malloc_trim` does nothing and `mallopt` returns 0 (not applied); `backtrace` finds no frames.
