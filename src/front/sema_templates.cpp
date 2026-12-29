@@ -5185,6 +5185,8 @@ usize Parser::defining_base(const TemplateDef* td) const {
 }
 
 Type* Parser::instantiate_class_new(TemplateDef* td, Vec<TArg>& args, String& key) {
+    // a class runs no code: temporaries of its constant expressions must not be destroyed by the function naming it
+    struct DropTemps { Vec<Var*>& temps; usize n; ~DropTemps() { if (temps.size() > n) temps.resize(n); } } drop_temps{temps_, temps_.size()};
     Override no_lambda(lambda_auto_types_, nullptr);
     static const u32 make_seq_sym = interner().intern("__ftl_make_seq");
     if (td->runtime && args.size() == 2 && args[0].ty && !args[1].ty && td->name == make_seq_sym) {
