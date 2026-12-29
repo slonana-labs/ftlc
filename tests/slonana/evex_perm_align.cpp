@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstdint>
 alignas(64) static uint32_t A[16], B[16], I[16] = {15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0};
-alignas(64) static uint32_t out[16 * 24 + 64];
+alignas(64) static uint32_t out[16 * 26 + 64];
 static void dump(const uint32_t* p) { for (int i = 0; i < 16; ++i) printf("%u ", p[i]); printf("\n"); }
 int main() {
   if (!__builtin_cpu_supports("avx512f") || !__builtin_cpu_supports("avx512vl")) { printf("skipped\n"); return 0; }
@@ -62,7 +62,11 @@ int main() {
                "vmovq %%xmm17, 1408(%0)\n\t"
                "vmovd %%xmm17, %%eax\n\t"
                "movl %%eax, 1472(%0)\n\t"
+               "vpsrldq $4, %%zmm0, %%zmm3\n\t"
+               "vmovdqu64 %%zmm3, 1536(%0)\n\t"
+               "vpslldq $8, %%zmm1, %%zmm3\n\t"
+               "vmovdqu64 %%zmm3, 1600(%0)\n\t"
                "vzeroupper"
                :: "r"(out), "r"(A), "r"(B), "r"(I) : "memory", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "rax");
-  for (int r = 0; r < 24; ++r) dump(out + 16 * r);
+  for (int r = 0; r < 26; ++r) dump(out + 16 * r);
 }
