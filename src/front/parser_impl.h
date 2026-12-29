@@ -4799,7 +4799,18 @@ class Parser : TokenCursor, ParseState, SoftState {
             : assign(d, s);
     }
     Expr* vector_init(Var* v, Vec<Expr*>& args, Expr* init, SrcLoc loc) {
-        return vector_init_at([&] { return var_ref(v, loc); }, v->ty, args, init, loc);
+        // an object under construction is not yet const: drop all three markers while it is filled
+        Type* declared = v->ty;
+        auto cv = v->cv;
+        bool was_const = v->is_const;
+        v->is_const = false;
+        v->ty = Types::unqual(declared);
+        v->cv = cv & ~Var::obj_const;
+        Expr* built = vector_init_at([&] { return var_ref(v, loc); }, v->ty, args, init, loc);
+        v->ty = declared;
+        v->cv = cv;
+        v->is_const = was_const;
+        return built;
     }
     template <class Ref> Expr* vector_init_at(Ref vref, Type* vt, Vec<Expr*>& args, Expr* init, SrcLoc loc) {
         Expr* ve = vref();
