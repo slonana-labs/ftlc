@@ -164,6 +164,7 @@
 #define __FTL_NR_getsid                 __FTL_NR_ARCH(124, 156)
 #define __FTL_NR_getgroups              __FTL_NR_ARCH(115, 158)
 #define __FTL_NR_chroot                 __FTL_NR_ARCH(161, 51)
+#define __FTL_NR_waitid                 __FTL_NR_ARCH(247, 95)
 #define __FTL_NR_mount                  __FTL_NR_ARCH(165, 40)
 #define __FTL_NR_umount2                __FTL_NR_ARCH(166, 39)
 #define __FTL_NR_sync                   __FTL_NR_ARCH(162, 81)

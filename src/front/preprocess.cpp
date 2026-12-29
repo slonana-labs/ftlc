@@ -580,7 +580,7 @@ const HeaderInt* find_header_int(StringView name) {
         {"O_RSYNC", 04010000}, {"AT_FDCWD", -100},
         {"AT_SYMLINK_NOFOLLOW", 0x100}, {"AT_REMOVEDIR", 0x200}, {"UTIME_NOW", 0x3fffffff, 'l'},
         {"UTIME_OMIT", 0x3ffffffe, 'l'}, {"STDIN_FILENO", 0}, {"STDOUT_FILENO", 1}, {"STDERR_FILENO", 2}, {"F_OK", 0},
-        {"X_OK", 1}, {"W_OK", 2}, {"R_OK", 4}, {"WNOHANG", 1}, {"WUNTRACED", 2}, {"S_IFMT", 0170000}, {"ST_RDONLY", 1},
+        {"X_OK", 1}, {"W_OK", 2}, {"R_OK", 4}, {"WNOHANG", 1}, {"WUNTRACED", 2}, {"WSTOPPED", 2}, {"WEXITED", 4}, {"WCONTINUED", 8}, {"WNOWAIT", 0x1000000}, {"S_IFMT", 0170000}, {"ST_RDONLY", 1},
         {"ST_NOSUID", 2}, {"S_IFDIR", 0040000}, {"S_IFREG", 0100000}, {"S_IFLNK", 0120000}, {"S_IFIFO", 0010000},
         {"S_IFCHR", 0020000}, {"S_IFBLK", 0060000}, {"S_IFSOCK", 0140000}, {"S_IRWXU", 0700}, {"S_IRUSR", 0400},
         {"S_IWUSR", 0200}, {"S_IXUSR", 0100}, {"S_IRWXG", 070}, {"S_IRGRP", 040}, {"S_IWGRP", 020}, {"S_IXGRP", 010},

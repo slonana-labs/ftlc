@@ -606,6 +606,10 @@ int execve(const char* path, char* const* argv, char* const* envp) {
   __ftl_flush();
   return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_execve, (long)path, (long)argv, (long)envp));
 }
+typedef enum { P_ALL, P_PID, P_PGID } idtype_t;
+int waitid(idtype_t type, unsigned id, siginfo_t* info, int options) {
+  return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_waitid, type, (long)id, (long)info, options, 0));
+}
 int waitpid(int pid, int* status, int options) {
   return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_wait4, pid, (long)status, options, 0));
 }
