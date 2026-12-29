@@ -25,8 +25,33 @@ is used like `ftlc`, and is as fast. The first run builds it twice: the first bu
 runtime code that the second one carries, as in [build from source](build.md). Set `FTLC` to build with an
 `ftlc` that is not on the `PATH`.
 
-`plugins/ftlc_plugins.inc` lists the plugins to build in. The script writes it with all eight (json, csv,
+`plugins/ftlc_plugins.inc` lists the plugins to build in. The script writes it with all eleven (dlang, holyc, lisp, json, csv,
 toml, sql, re, si, soa, layout) when it is missing: leave some out, or add your own, and run the script again.
+
+## D, HolyC and Common Lisp
+
+`__import("file.d")`, `__import("file.hc")` and `__import("file.lisp")` translate a source file to C++ while
+compiling. `main` of a D file is called `file_main()`; top-level statements of a HolyC or Lisp file run when
+you call `file_main()`. Each covers a **subset** of its language. These are not the D, HolyC or Lisp compilers,
+and code they accept may still differ in the cases below. Examples: `tests/plugins/*_demo.*`; run all with
+`sh tests/plugins/run.sh ./ftlc-plugins <dir>`.
+
+**D.** Structs, templates, `enum`, `alias`, slices, `~` and `~=`, `int[string]` maps, `foreach`, `ref`, `out`,
+`in` parameters, `writeln`, `writef`, `format`, `to`, `assert`. No classes, exceptions, delegates, mixins,
+`version`, `scope`, UFCS, ranges, `std.algorithm`, the `in` operator or `^^`. `import` lines are ignored.
+Differences: a map iterates in key order; arguments of your own functions are not evaluated strictly left to
+right; signed overflow is undefined; `float` starts at 0, not NaN.
+
+**HolyC.** Top-level code, string and char printing, calls without parentheses, `class`, `union`, postfix
+casts, `Print`. No `asm`, exceptions, `lock`, `` ` `` or chained comparisons. Arithmetic on narrow types follows
+C++, not HolyC's 64-bit rule. There is no TempleOS library.
+
+**Common Lisp.** `defun`, `defvar`, `lambda` closures, `let`, `setf`, `if`, `cond`, `dotimes`, `dolist`, simple
+`loop`, lists, hash tables, `format` with `~a ~s ~d ~%`. No macros, packages, CLOS, conditions, multiple
+values, keyword or `&optional` arguments. Integers are 64-bit (literals up to 18 digits) and stop with an error on
+overflow; there are no
+bignums or ratios. Memory is reference counted: a cycle leaks, and a very long list can overflow the stack
+when freed.
 
 ## data: JSON, CSV and TOML
 
