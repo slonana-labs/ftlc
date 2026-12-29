@@ -435,7 +435,7 @@ constexpr Pair<const char*, const char*> help_topics[] = {
      "-fwrapv\tsigned overflow wraps around\n"
      "-fno-strict-aliasing\taccesses through other types may alias\n"
      "-fstrict-std\tmatch GCC: hashes, rand, container and sort order; require #includes\n"
-     "\tnumber sequence (the standard leaves both open)\n"
+     "\talso reject std names used with no #include\n"
      "-fno-gnuc-macros\tdo not define __GNUC__ and the other GCC macros\n"
      "-fcontracts\tC++26 contracts (experimental)\n"
      "-pthread\tdefine _REENTRANT (threads need nothing else)\n"},
