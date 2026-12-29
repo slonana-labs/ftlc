@@ -1,0 +1,6 @@
+#!/bin/bash
+# build gmp, nettle, gnutls once with gcc (generates headers, logs compile commands); static, no asm, offline
+P=/l/tls-prefix
+cd /l/x/gmp && { [ -f Makefile ] || ./configure --prefix=$P --disable-shared --disable-assembly >/l/gmp.conf 2>&1; } && { [ -f /l/gmp.make ] || make -j12 V=1 >/l/gmp.make 2>&1; }; make install >/l/gmp.inst 2>&1; echo gmp $?
+cd /l/x/nettle && { [ -f Makefile ] || ./configure --prefix=$P --libdir=$P/lib --disable-shared --disable-assembler --disable-documentation CPPFLAGS=-I$P/include LDFLAGS=-L$P/lib >/l/nettle.conf 2>&1; } && { [ -f /l/nettle.make ] || make -j12 >/l/nettle.make 2>&1; }; make install >/l/nettle.inst 2>&1; echo nettle $?
+cd /l/x/gnutls28 && { [ -f Makefile ] || ./configure --prefix=$P --disable-shared --enable-static --with-included-libtasn1 --with-included-unistring --without-p11-kit --without-idn --disable-cxx --disable-tools --disable-doc --disable-tests --without-zlib --without-brotli --without-zstd --without-tpm --without-tpm2 --disable-nls --disable-libdane NETTLE_CFLAGS=-I$P/include NETTLE_LIBS="-L$P/lib -lnettle" HOGWEED_CFLAGS=-I$P/include HOGWEED_LIBS="-L$P/lib -lhogweed -lnettle -lgmp" GMP_CFLAGS=-I$P/include GMP_LIBS="-L$P/lib -lgmp" CPPFLAGS=-I$P/include LDFLAGS=-L$P/lib >/l/gnutls.conf 2>&1; } && { [ -f /l/gnutls.make ] || make -j12 V=1 >/l/gnutls.make 2>&1; }; echo gnutls $?

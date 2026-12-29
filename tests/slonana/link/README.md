@@ -1,20 +1,17 @@
-# Linking the slonana validator with ftlc: state on 2026-12-29 (slonana v0.1.9372 sources)
+# Linking the slonana validator with ftlc (2026-12-29, slonana v0.1.9374, fork at 229708b)
 
-All 734 files compile with `-c`. The link has no type or duplicate errors left and stops at 298 undefined
-functions, all from outside libraries (and one variable, `clickhouse::Query::default_query_id`):
-OpenSSL 139, clickhouse-cpp 31, libarchive 29, gnutls 21, curl 20, zstd 14, ngtcp2 14, numa 9, systemd 9,
-liburing 5, zlib 4, boost context 3.
+It links. All 734 files compile with `-c` (systemd support off) and link with the third-party libraries built
+from source. The binary starts, passes 7 offline selftests and signs a file identically to the g++ build.
+It has not been run as a validator.
 
-Needed per-file renames for duplicate class names that slonana really has (g++ links them silently):
-IdlField (idl_deserializer.cpp), PrometheusExporter (metrics.cpp, prometheus_exporter.cpp),
-SnapshotSource (files using snapshot_source_discovery.h), TarEntry (streaming_snapshot_downloader.cpp).
+Order: `tls.sh` (gmp, nettle, gnutls once with gcc, for their generated headers and a compile log; gnutls with
+--disable-hardware-acceleration), `conf.sh`, `b1.sh` `b2.sh` `b3.sh` (ftlc -c of each library), `replay.awk`
+(turns a `make V=1` log into ftlc -c commands), `ossl.sh`, then `validator-one-c.sh` per file and
+`validator-link-all.sh`. `*_shim.c`, `uring_shim.h` and `cpuid_ctor.c` fill small gaps. The gost28147 object
+is compiled from preprocessed source (`-E`, then `-c`) and linked first.
 
-OpenSSL 3.0.13: 972 of 972 files compile (`ossl.sh`). Its asm `.section .init` call is replaced by
-`cpuid_ctor.c`, and sm4.c is built with -DB0=SM4_B0 .. -DB3=SM4_B3.
-The OpenSSL objects do NOT link yet: x509_lu.c / x509_vfy.c report a function pointer type as
-incompatible with itself once p12_utl.c and bio_pk7.c are in the same program.
+Time on a busy 16-thread laptop: `-c` 35 s, link 149 s, 23 GB peak; g++ -O2 663 s for the same 734 files.
+Libraries alone are about 48 s of the link.
 
-Known ftlc bug: system macros (termios B0 and others) are visible to every file of a program once any
-file includes their header.
-
-The scripts expect the sandbox layout they were written in (/w, /l, /f); they are a record, not a tool.
+The scripts expect the sandbox layout they were written in (/w, /l, /f) and library sources unpacked under
+/l/x. They are a record, not a one-command tool.
