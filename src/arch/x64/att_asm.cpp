@@ -250,6 +250,8 @@ constexpr VecOp vex_ops[] = {
 struct EvexOp { StringView name; u8 form, map, pp, opcode, ext, w, tuple, bc; bool k; u8 vex; };
 constexpr EvexOp evex_table[] = {
     {"vaddpd", 'R', 1, 1, 0x58, 0, 1, 0, 8, 0, 1}, {"vaddps", 'R', 1, 0, 0x58, 0, 0, 0, 4, 0, 1},
+    {"vaesdec", 'R', 2, 1, 0xDE, 0, 0, 0, 0, 0, 1}, {"vaesdeclast", 'R', 2, 1, 0xDF, 0, 0, 0, 0, 0, 1},
+    {"vaesenc", 'R', 2, 1, 0xDC, 0, 0, 0, 0, 0, 1}, {"vaesenclast", 'R', 2, 1, 0xDD, 0, 0, 0, 0, 0, 1},
     {"vandnpd", 'R', 1, 1, 0x55, 0, 1, 0, 8, 0, 1}, {"vandnps", 'R', 1, 0, 0x55, 0, 0, 0, 4, 0, 1},
     {"vandpd", 'R', 1, 1, 0x54, 0, 1, 0, 8, 0, 1}, {"vandps", 'R', 1, 0, 0x54, 0, 0, 0, 4, 0, 1},
     {"vcmppd", 'I', 1, 1, 0xC2, 0, 1, 0, 8, 1, 1}, {"vcmpps", 'I', 1, 0, 0xC2, 0, 0, 0, 4, 1, 1},
