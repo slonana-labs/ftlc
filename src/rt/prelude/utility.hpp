@@ -607,7 +607,7 @@ template <class V, class I, class C> void __ftl_heap_drain(I base, long n, C& cm
 }
 #ifdef __FTL_STRICT_STD
 // libstdc++'s introsort and introselect, step for step: equal elements come out in GCC's order
-template <class I> void __ftl_gsl_swap(I a, I b) { __ftl_adl_swap(*a, *b); }
+template <class I> void __ftl_gsl_swap(I a, I b) { swap(*a, *b); }  // a proxy from *a binds only by value
 template <class I, class C> I __ftl_gsl_partition(I first, I last, C& cmp) {
   I a = first + 1, b = first + (last - first) / 2, c = last - 1;
   if (cmp(*a, *b)) {
@@ -628,10 +628,10 @@ template <class I, class C> I __ftl_gsl_partition(I first, I last, C& cmp) {
   }
 }
 template <class I, class C> void __ftl_gsl_linear(I last, C& cmp) {
-  auto v = static_cast<remove_reference_t<decltype(*last)>&&>(*last);
+  __ftl_val_t<I> v = static_cast<remove_reference_t<decltype(*last)>&&>(*last);
   I next = last - 1;
   while (cmp(v, *next)) {
-    *last = static_cast<decltype(v)&&>(*next);
+    *last = static_cast<remove_reference_t<decltype(*next)>&&>(*next);
     last = next;
     --next;
   }
@@ -641,14 +641,14 @@ template <class I, class C> void __ftl_gsl_insertion(I first, I last, C& cmp) {
   if (first == last) return;
   for (I i = first + 1; i != last; ++i) {
     if (cmp(*i, *first)) {
-      auto v = static_cast<remove_reference_t<decltype(*i)>&&>(*i);
-      for (I j = i; j != first; --j) *j = static_cast<decltype(v)&&>(*(j - 1));
+      __ftl_val_t<I> v = static_cast<remove_reference_t<decltype(*i)>&&>(*i);
+      for (I j = i; j != first; --j) *j = static_cast<remove_reference_t<decltype(*(j - 1))>&&>(*(j - 1));
       *first = static_cast<decltype(v)&&>(v);
     } else __ftl_gsl_linear(i, cmp);
   }
 }
 template <class I, class C> void __ftl_gsl_heap_select(I first, I mid, I last, C& cmp) {
-  using V = remove_cvref_t<decltype(*first)>;
+  using V = __ftl_val_t<I>;
   long k = mid - first;
   __ftl_heap_build<V>(first, k, cmp);
   for (I i = mid; i < last; ++i)
@@ -657,7 +657,7 @@ template <class I, class C> void __ftl_gsl_heap_select(I first, I mid, I last, C
 template <class I, class C> void __ftl_gsl_intro(I first, I last, long budget, C& cmp) {
   while (last - first > 16) {
     if (budget-- == 0) {
-      using V = remove_cvref_t<decltype(*first)>;
+      using V = __ftl_val_t<I>;
       __ftl_gsl_heap_select(first, last, last, cmp);
       __ftl_heap_drain<V>(first, last - first, cmp);
       return;

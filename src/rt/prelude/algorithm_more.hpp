@@ -961,8 +961,8 @@ template <class T, class C> void partial_sort(T* first, T* mid, T* last, C c) {
   __ftl_heap_select(first, mid, last, c);
   __ftl_heap_drain<T>(first, mid - first, c);
 }
-#ifndef __FTL_STRICT_STD
 template <class T> void partial_sort(T* first, T* mid, T* last) { partial_sort(first, mid, last, __ftl_lt()); }
+#ifndef __FTL_STRICT_STD
 template <class T, class C> void nth_element(T* first, T* nth, T* last, C cmp) {
   if (nth >= last || last - first < 2) return;
   long budget = 2 * (63 - __builtin_clzl((unsigned long)(last - first)));
@@ -981,8 +981,8 @@ template <class T, class C> void nth_element(T* first, T* nth, T* last, C cmp) {
 }
 template <class T> void nth_element(T* first, T* nth, T* last) { nth_element(first, nth, last, __ftl_lt()); }
 #endif
-#ifndef __FTL_STRICT_STD
 template <class It> concept __ftl_rand_obj_it = !is_pointer_v<It> && requires(It a, It b) { a - b; a[0]; };
+#ifndef __FTL_STRICT_STD
 template <__ftl_rand_obj_it It, class... C> void nth_element(It first, It nth, It last, C... c) {
   long k = nth - first;
   __ftl_staged(first, last, [&](auto* b, auto* e) { nth_element(b, b + k, e, c...); });
