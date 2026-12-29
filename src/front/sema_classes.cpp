@@ -1394,7 +1394,8 @@ Func* Parser::access_context() {
 }
 
 bool Parser::ns_scope_access() {
-    return fn_ && fn_ == global_init_ && cxx() && soft_depth == 0 && !in_pattern_ && !in_runtime()
+    // not in a template argument list: `A<C::K> C::f()` names K with the access of the member declared after it
+    return fn_ && fn_ == global_init_ && cxx() && soft_depth == 0 && !in_pattern_ && !in_runtime() && !targ_lists_
         && !default_arg_fn_ && !explicit_inst_;
 }
 

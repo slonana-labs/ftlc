@@ -3385,6 +3385,7 @@ static Type* nttp_int_only(Type* t) {
 }
 
 Vec<TArg> Parser::parse_template_arg_list(TemplateDef* td_in, const Vec<TemplateDef*>* overloads, const TArg* first) {
+    Override in_list(targ_lists_, targ_lists_ + 1);
     usize name_at = pos_ - 1;
     expect(Tok::Lt);
     auto overloads_agree_on_kind_at = [&](usize i) -> TemplateDef* {

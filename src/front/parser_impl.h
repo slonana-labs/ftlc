@@ -516,6 +516,7 @@ struct ParseState {
     bool no_gt_ = false;
     bool decl_types_lazy_ = false;
     bool in_type_arg_ = false;
+    u32 targ_lists_ = 0;  // template argument lists being parsed
     bool ref_return_ctx_ = false;
     Func* no_odr_use_fn_ = nullptr;
     Func* no_capture_fn_ = nullptr;
