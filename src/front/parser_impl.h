@@ -2316,7 +2316,7 @@ class Parser : TokenCursor, ParseState, SoftState {
         if (!v) return false;
         if (v->kind == EntryKind::Template || v->kind == EntryKind::Type) return true;
         if (v->kind == EntryKind::Func) return peek(3).kind != Tok::LParen;
-        if (v->kind == EntryKind::Var && first_end == 3) return !static_cast<Var*>(v->p)->ty->is_integer();
+        if (v->kind == EntryKind::Var && first_end == 3) return !unref(static_cast<Var*>(v->p)->ty)->is_integer();
         return false;
     }
     Type* nested_outer_ = nullptr;
