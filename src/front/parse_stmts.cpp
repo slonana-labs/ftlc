@@ -964,6 +964,7 @@ void Parser::define_asm_functions() {
         if (auto s = symbol_of.find(f); it == asm_funcs_.end() && s != symbol_of.end()) it = asm_funcs_.find(s->second);
         if (it == asm_funcs_.end() || f->lazy || f->runtime) continue;
         if (f->body) {
+            if (c_static_fns_.contains(f)) continue;  // a static function and a global asm label are two symbols
             bool c_weak = weak_unit_.contains(f), asm_weak = asm_weak_.contains(it->first);
             StringView n = interner().name(f->name);
             if (!c_weak && !asm_weak)
