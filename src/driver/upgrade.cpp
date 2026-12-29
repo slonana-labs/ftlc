@@ -28,7 +28,8 @@ inline String experimental_host(bool color) {
 
 namespace Ftl::Upgrade {
 
-inline constexpr const char* site = "https://rysana.com/ftlc/";
+// this fork upgrades from its own GitHub releases, never from the official FTLC
+inline constexpr const char* site = "https://github.com/slonana-labs/ftlc/releases";
 
 struct Style {
     const char *bold, *dim, *head, *good, *red, *reset;
@@ -178,7 +179,7 @@ inline int main(int argc, char** argv) {
     String host = String(machine == "x86_64" ? "x64" : machine == "aarch64" || machine == "arm64" ? "a64" : machine)
                   + "-" + (system == "Linux" ? "linux" : system == "Darwin" ? "macos" : String(system));
     if (host != target_name())
-        return fail("this ftlc compiles for %s but runs on %s: see https://rysana.com/ftlc", target_name(), host);
+        return fail("this ftlc compiles for %s but runs on %s: see https://github.com/slonana-labs/ftlc/releases", target_name(), host);
     signal(SIGINT, on_signal), signal(SIGTERM, on_signal);
     const char* tool = "";
     auto get = [&](const String& url, String& text) {
@@ -186,7 +187,7 @@ inline int main(int argc, char** argv) {
         int fd = mkstemp(file.data());
         if (fd < 0) return fail("cannot create a temporary file in %s", temp_root()), -2;
         close(fd);
-        int got = fetch(url, file, 64 << 10, tool);
+        int got = fetch(url, file, 64 << 10, tool, true);
         if (got == 0) read_regular_file(file, text);
         unlink(file.c_str());
         return got;
@@ -194,7 +195,7 @@ inline int main(int argc, char** argv) {
     String version = wanted ? wanted : "", now = ftlc_public_version;
     Style s = style();
     if (!wanted) {
-        String url = String(site) + "latest.txt", text;
+        String url = String(site) + "/latest/download/latest.txt", text;
         int got = get(url, text);
         if (got == -2) return 1;
         if (got) return fetch_failed(got, tool, url);
@@ -210,7 +211,7 @@ inline int main(int argc, char** argv) {
     } else if (version == now && !force && !check)
         return std::printf("ftlc %s%s%s %sis installed%s already (--force installs it again)\n", s.bold, now.c_str(),
                            s.reset, s.good, s.reset), 0;
-    String base = String(site) + "releases/" + version + "/", sums, want, asset = "ftlc-" + host;
+    String base = String(site) + "/download/" + version + "/", sums, want, asset = "ftlc-" + host;
     int got = get(base + "checksums.txt", sums);
     if (got == -2) return 1;
     if (got && not_found(got, tool) && http_status == 404) return fail("no release %s", version);
@@ -237,7 +238,7 @@ inline int main(int argc, char** argv) {
     String self(exe, usize(std::max<ssize_t>(n, 0)));
     if (self.ends_with(" (deleted)")) self.clear();
     String dir = self.substr(0, self.rfind('/'));
-    constexpr const char* reinstall = "  curl -fsSL https://ftlc.sh | bash";
+    constexpr const char* reinstall = "  https://github.com/slonana-labs/ftlc/releases/latest";
     if (self.empty())
         return fail("cannot find the running compiler's file: ftlc is unchanged; reinstall with\n%s", reinstall);
     if (access(dir.c_str(), W_OK) != 0)
@@ -262,7 +263,7 @@ inline int main(int argc, char** argv) {
         unlink(temp.c_str());
         return fail("cannot replace %s: %s", self, error);
     }
-    std::printf("ftlc %s%s%s %sinstalled%s %s(was %s)%s\n\nWhat changed:   %shttps://rysana.com/ftlc/news%s\n", s.bold,
+    std::printf("ftlc %s%s%s %sinstalled%s %s(was %s)%s\n\nWhat changed:   %shttps://github.com/slonana-labs/ftlc/releases%s\n", s.bold,
                 version.c_str(), s.reset, s.good, s.reset, s.dim, now.c_str(), s.reset, s.head, s.reset);
     if constexpr (host_is_experimental) std::fputs(experimental_host(*s.bold).c_str(), stdout);
     return 0;
@@ -273,9 +274,9 @@ inline int main(int argc, char** argv) {
     const char* wanted = nullptr;
     if (int e = parse(argc, argv, check, force, wanted)) return e;
 #if defined(__wasi__)
-    return fail("is not available in the WebAssembly ftlc: download the new ftlc from https://rysana.com/ftlc");
+    return fail("is not available in the WebAssembly ftlc: download the new ftlc from https://github.com/slonana-labs/ftlc/releases");
 #else
-    return fail("is not available on Windows yet: download the new ftlc from https://rysana.com/ftlc");
+    return fail("is not available on Windows yet: download the new ftlc from https://github.com/slonana-labs/ftlc/releases");
 #endif
 }
 #endif

@@ -143,8 +143,7 @@ jobs:
           printed=$(build/stage2 --version | sed -n '1s/^ftlc \([^ ]*\) (.*)$/\1/p')
           test "$printed" = "$VERSION"
           echo "$printed" > latest.txt
-      # A leftover draft of this version is deleted first; a published release is never touched. A version with a
-      # "-" is marked pre-release once a stable release exists, so it never becomes the latest over a stable one.
+      # A leftover draft of this version is deleted first; a published release is never touched.
       - name: Publish
         if: github.ref_name == github.event.repository.default_branch
         env:
@@ -157,15 +156,9 @@ jobs:
             exit 0
           fi
           if [ "$draft" = true ]; then gh release delete "$VERSION" --yes; fi
-          pre=
-          if [[ $VERSION == *-* ]]; then
-            stable=$(gh release list --limit 1000 --json isPrerelease,isDraft \
-              --jq '[.[] | select(.isPrerelease == false and .isDraft == false)] | length')
-            if [ "$stable" -gt 0 ]; then pre=--prerelease; fi
-          fi
           gh release create "$VERSION" dist/* checksums.txt latest.txt LICENSE docs/apache-2.0.txt --target "$GITHUB_SHA" \
-            --title "FTLC $VERSION (slonana fork)" $pre \
-            --notes "Unofficial build of the slonana-labs fork of FTLC by Rysana, Inc.; not affiliated with or supported by Rysana. x86-64 Linux only: download ftlc-x64-linux and chmod +x it. Do not run ftlc upgrade, which installs the official FTLC over it. Changes against 0.5.5: https://github.com/rysana-os/ftlc/issues/1197. Licenses: LICENSE, apache-2.0.txt (third-party parts of the runtime)."
+            --title "FTLC $VERSION (slonana fork)" \
+            --notes "Unofficial build of the slonana-labs fork of FTLC by Rysana, Inc.; not affiliated with or supported by Rysana. x86-64 Linux only: download ftlc-x64-linux and chmod +x it. ftlc upgrade installs newer releases of this fork. Changes against 0.5.5: https://github.com/rysana-os/ftlc/issues/1197. Licenses: LICENSE, apache-2.0.txt (third-party parts of the runtime)."
       - name: Seed for the next release
         if: steps.seed.outputs.cache-hit != 'true'
         run: mkdir -p seed && cp build/stage2 seed/ftlc
