@@ -1571,6 +1571,8 @@ Type* Parser::struct_spec() {
     if (!slot || own_class || shadow || (cxx() && depth() == 0 && slot->sd->local_fn && !anon)
         || (slot->sd->complete && (is(Tok::LBrace) || (cxx() && is(Tok::Colon))) && depth() > 0)) {
         if (!anon && fn_ && depth() > 0) block_tags_.push_back({depth(), key, slot});
+        // a tag first named in a C prototype ends with its file, or the next file would pick it up
+        else if (!anon && !cxx() && !fn_ && depth() > 0 && !slot) proto_tags_.push_back(key);
         StructDef* sd = arena().make<StructDef>();
         sd->name = name;
         sd->ns = cur_ns_;
