@@ -1248,12 +1248,29 @@ template <class T = double> class gamma_distribution {
     for (;;) {
       const double x = (double)__nd(g), root = 1 + __c * x;
       if (root <= 0) continue;
+#ifdef __FTL_STRICT_STD  // libstdc++ tests the draw itself, so the same samples are rejected
+      const double cube = root * root * root, x2 = x * x, u = __ftl_canonical(g);
+#else
       const double cube = root * root * root, x2 = x * x, u = 1 - __ftl_canonical(g);
+#endif
+#ifdef __FTL_STRICT_STD
+      draw = __alpha < 1 ? cube : __d * cube;  // below 1, the product is formed in libstdc++'s order
+#else
       draw = __d * cube;
+#endif
       if (u < 1 - 0.0331 * (x2 * x2)) break;
       if (log(u) < x2 / 2 + __d * (1 - cube + log(cube))) break;
     }
+#ifdef __FTL_STRICT_STD
+    if (__alpha < 1) {
+      double u;
+      do u = __ftl_canonical(g);
+      while (u == 0);
+      draw = pow(u, 1 / (double)__alpha) * __d * draw;
+    }
+#else
     if (__alpha < 1) draw *= pow(1 - __ftl_canonical(g), 1 / (double)__alpha);
+#endif
     return (T)(draw * __beta);
   }
   __FTL_DIST_PARAM2(gamma_distribution, T, alpha, 1, T, beta, 1, 0, numeric_limits<T>::max(), d.__nd)
@@ -1440,10 +1457,26 @@ template <class T = int> class negative_binomial_distribution {
 //@section random algorithm
 template <class It, class G> void shuffle(It first, It last, G&& g) {
   auto left = last - first;
+#ifdef __FTL_STRICT_STD
+  // as libstdc++: while the generator's range covers two positions, one draw picks both
+  if (left < 2) return;
+  unsigned long n = (unsigned long)left, range = (unsigned long)(g.max() - g.min()), i = 1;
+  if (range / n >= n) {
+    if (!(n & 1)) iter_swap(first + i++, first + (long)__ftl_uniform_u(g, 1));
+    for (; i < n; i += 2) {
+      unsigned long x = __ftl_uniform_u(g, (i + 1) * (i + 2) - 1);
+      iter_swap(first + i, first + (long)(x / (i + 2)));
+      iter_swap(first + i + 1, first + (long)(x % (i + 2)));
+    }
+  } else {
+    for (; i < n; ++i) iter_swap(first + i, first + (long)__ftl_uniform_u(g, i));
+  }
+#else
   if (left < 2) return;
   for (--left; left > 0; --left)
     if (auto pick = (decltype(left))__ftl_uniform_u(g, (unsigned long)left); pick != left)
       iter_swap(first + left, first + pick);
+#endif
 }
 //@section random
 template <class R>

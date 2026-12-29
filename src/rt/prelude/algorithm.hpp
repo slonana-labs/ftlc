@@ -25,8 +25,15 @@ long double __ftl_ts_arg(long double);
 template <class T> requires(is_class_v<T> && requires(const T& v) { __ftl_ts_arg(v); })
 string to_string(const T& v) { return to_string(static_cast<decltype(__ftl_ts_arg(v))>(v)); }
 [[ftl::hooks(lib_sort = sort, lib_reverse = reverse)]];
+#ifdef __FTL_STRICT_STD
+template <class It> void sort(It first, It last) { __ftl_lt c; __ftl_gsl_sort(first, last, c); }
+template <class It, class C> void sort(It first, It last, C cmp) { __ftl_gsl_sort(first, last, cmp); }
+template <class It> void nth_element(It first, It nth, It last) { __ftl_lt c; __ftl_gsl_nth(first, nth, last, c); }
+template <class It, class C> void nth_element(It first, It nth, It last, C cmp) { __ftl_gsl_nth(first, nth, last, cmp); }
+#else
 template <class It> void sort(It first, It last) { sort(first, last); }
 template <class It, class C> void sort(It first, It last, C cmp) { sort(first, last, cmp); }
+#endif
 template <class It> void reverse(It first, It last) { reverse(first, last); }
 template <class It, class O = It> constexpr bool __ftl_flat_v = is_pointer_v<It> && is_pointer_v<O> &&
     is_same_v<remove_const_t<remove_pointer_t<It>>, remove_pointer_t<O>> && is_trivially_copyable_v<remove_pointer_t<O>>;

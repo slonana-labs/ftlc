@@ -434,7 +434,7 @@ constexpr Pair<const char*, const char*> help_topics[] = {
      "-funsigned-char\tplain char is unsigned\n"
      "-fwrapv\tsigned overflow wraps around\n"
      "-fno-strict-aliasing\taccesses through other types may alias\n"
-     "-fstrict-std\tgive libstdc++'s hash values and glibc's random\n"
+     "-fstrict-std\tmatch GCC: hashes, rand, container and sort order; require #includes\n"
      "\tnumber sequence (the standard leaves both open)\n"
      "-fno-gnuc-macros\tdo not define __GNUC__ and the other GCC macros\n"
      "-fcontracts\tC++26 contracts (experimental)\n"
@@ -1849,6 +1849,7 @@ PreludeSelection prelude_selection(StringView src, TextScan* scanned, bool cxx) 
     if (fmt && names_wide_text(src)) sel.headers.push_back("&wfmt");
     return sel;
 }
+#include "driver/strict_includes.h"
 
 void lex_prelude(const PreludeSelection& sel, bool cxx, Ftl::LexResult& lx) {
     for (auto [names, text] : Ftl::prelude_sections())
@@ -3074,6 +3075,7 @@ int compile(Options& opt, Vec<Unit>* units, const char* object) {
     LexResult lx;
     PreludeSelection sel = prelude_selection(src, spliced_known ? &spliced : nullptr, cxx || mixed);
     sel.all |= every_header;
+    if (opt.strict_std && cxx && !mixed && !sel.all) check_core_includes(src, sel.scan);
     auto [img, img_size] = library_image();
     const char* lib_from = Ftl::debug_env().libimage ? "image (FTLC_LIBIMAGE)" : "image (embedded)";
     LibraryLoad load;

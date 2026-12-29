@@ -3593,7 +3593,8 @@ Expr* Parser::finish_hooked_call(u32 sym, Vec<Expr*>& a, bool qualified, bool ad
     if (swap) return swap_expand(a, false, qualified, loc);
     if (invoke && !a.empty() && in_runtime()) return invoke_expand(a, loc);
     if (!(adl && adl_adds_own(sym, a))) {
-        if (sort && a.size() >= 2 && a.size() <= (is_hook(sym, HookId::lib_reverse) ? 2u : 3u)
+        if (sort && !(lex_options.strict_std && is_hook(sym, HookId::lib_sort))  // strict: libstdc++'s sort, from the prelude
+            && a.size() >= 2 && a.size() <= (is_hook(sym, HookId::lib_reverse) ? 2u : 3u)
             && same_type(Types::unqual(rvalue(a[0])->ty), Types::unqual(rvalue(a[1])->ty)))
             return algorithm_call(interner().name(sym), a, loc);
         if (invoke && !a.empty()) return invoke_expand(a, loc);

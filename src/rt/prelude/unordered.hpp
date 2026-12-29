@@ -90,6 +90,36 @@ __attribute__((noinline)) inline void* __ftl_buckets(unsigned long cnt, void (*u
 template <class K, class H> constexpr bool __ftl_hcache =
     !(is_same_v<H, hash<K>> && (is_integral_v<K> || ((is_enum_v<K> || is_pointer_v<K>)
                                                     && requires(const H& h, const K& k) { { h(k) } noexcept; })));
+#ifdef __FTL_STRICT_STD
+// libstdc++'s bucket counts (dumped from its _Prime_rehash_policy); its iteration order depends on them
+inline constexpr unsigned long __ftl_gprimes[] = {
+    17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 103, 109, 113, 127, 137, 139, 149, 157, 167, 179, 193, 199, 211,
+    227, 241, 257, 277, 293, 313, 337, 359, 383, 409, 439, 467, 503, 541, 577, 619, 661, 709, 761, 823, 887, 953, 1031, 1109, 1193, 1289,
+    1381, 1493, 1613, 1741, 1879, 2029, 2179, 2357, 2549, 2753, 2971, 3209, 3469, 3739, 4027, 4349, 4703, 5087, 5503, 5953, 6427, 6949,
+    7517, 8123, 8783, 9497, 10273, 11113, 12011, 12983, 14033, 15173, 16411, 17749, 19183, 20753, 22447, 24281, 26267, 28411, 30727,
+    33223, 35933, 38873, 42043, 45481, 49201, 53201, 57557, 62233, 67307, 72817, 78779, 85229, 92203, 99733, 107897, 116731,
+    126271, 136607, 147793, 159871, 172933, 187091, 202409, 218971, 236897, 256279, 277261, 299951, 324503, 351061, 379787,
+    410857, 444487, 480881, 520241, 562841, 608903, 658753, 712697, 771049, 834181, 902483, 976369, 1056323, 1142821, 1236397,
+    1337629, 1447153, 1565659, 1693859, 1832561, 1982627, 2144977, 2320627, 2510653, 2716249, 2938679, 3179303, 3439651,
+    3721303, 4026031, 4355707, 4712381, 5098259, 5515729, 5967347, 6456007, 6984629, 7556579, 8175383, 8844859, 9569143,
+    10352717, 11200489, 12117689, 13109983, 14183539, 15345007, 16601593, 17961079, 19431899, 21023161, 22744717, 24607243,
+    26622317, 28802401, 31160981, 33712729, 36473443, 39460231, 42691603, 46187573, 49969847, 54061849, 58488943, 63278561,
+    68460391, 74066549, 80131819, 86693767, 93793069, 101473717, 109783337, 118773397, 128499677, 139022417, 150406843,
+    162723577, 176048909, 190465427, 206062531, 222936881, 241193053, 260944219, 282312799, 305431229, 330442829, 357502601,
+    386778277, 418451333, 452718089, 489790921, 529899637, 573292817, 620239453, 671030513, 725980837, 785430967, 849749479,
+    919334987, 994618837, 1076067617, 1164186217, 1259520799, 1362662261, 1474249943, 1594975441, 1725587117, 1866894511,
+    2019773507, 2185171673, 2364114217, 2557710269, 2767159799, 2993761039, 3238918481, 3504151727, 3791104843, 4101556399,
+    4294967291, 6442450933, 8589934583, 12884901857, 17179869143, 25769803693, 34359738337, 51539607367, 68719476731,
+    103079215087, 137438953447, 206158430123, 274877906899, 412316860387, 549755813881, 824633720731, 1099511627689,
+    1649267441579,
+};
+struct __ftl_gstate {
+  unsigned long nb = 1, resize = 0;
+  void** first = nullptr;  // per libstdc++ bucket, its first node in list order
+  void* single = nullptr;
+  bool append = false;
+};
+#endif
 constexpr unsigned long __ftl_hash_mul = 0x9d0c6a52c20bd06fUL;
 template <class K, class V, bool C>
 struct __ftl_cnode {
@@ -129,6 +159,99 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
   Node* head = nullptr;
   Node* tail = nullptr;
   __ftl_no_unique_address conditional_t<IB, Node* [2], __ftl_none> ib = {};
+#ifdef __FTL_STRICT_STD
+  __ftl_gstate go;
+  void** __gb() { return go.nb == 1 ? &go.single : go.first; }
+  unsigned long __gi(const Node* p, unsigned long cnt) const { return (unsigned long)__h(p->kv.first) % cnt; }
+  double __gmlf() const { return 1.0 / (double)(1UL << ls); }
+  unsigned long __gnext(unsigned long c) {
+    constexpr unsigned char fast[] = {2, 2, 2, 3, 5, 5, 7, 7, 11, 11, 11, 11, 13, 13};
+    unsigned long p;
+    if (c < sizeof(fast)) {
+      if (!c) return 1;
+      p = fast[c];
+    } else {
+      const unsigned long* q = __ftl_gprimes;
+      while (*q < c) q++;
+      p = *q;
+    }
+    go.resize = (unsigned long)(p * __gmlf());
+    return p;
+  }
+  void __gput(Node* nd, Node* at) {  // splice nd into the list before at, or at the end
+    nd->next = at;
+    nd->prev = at ? at->prev : tail;
+    (nd->prev ? nd->prev->next : head) = nd;
+    (at ? at->prev : tail) = nd;
+  }
+  void __grehash(unsigned long cnt) {
+    void** fresh = cnt == 1 ? &go.single : (void**)__ftl_buckets(cnt, nullptr, nullptr);
+    go.single = nullptr;
+    Node* p = head;
+    head = tail = nullptr;
+    Node* last = nullptr;
+    unsigned long lk = 0;
+    while (p) {
+      Node* nx = p->next;
+      unsigned long k = __gi(p, cnt);
+      if (M && last && lk == k) __gput(p, last->next);
+      else __gput(p, fresh[k] ? (Node*)fresh[k] : head), fresh[k] = p;
+      last = p, lk = k, p = nx;
+    }
+    if (go.nb != 1) ::free(go.first);
+    if (cnt != 1) go.first = fresh;
+    go.nb = cnt;
+    if (nb != 2) __builtin_memset(b, 0, nb * sizeof(Node*));
+    else ib_clear();
+    for (Node* q = tail; q; q = q->prev) place(q, codeOf(q));
+  }
+  void ib_clear() {
+    if constexpr (IB) ib[0] = ib[1] = nullptr;
+  }
+  void __gneed() {
+    if ((unsigned long)n + 1 <= go.resize) return;
+    unsigned long want = (unsigned long)n + 1;
+    if (!go.resize && want < 11) want = 11;
+    double min = want / __gmlf();
+    if (min >= go.nb) {
+      unsigned long a = (unsigned long)min + 1, dbl = go.nb * 2;
+      __grehash(__gnext(a > dbl ? a : dbl));
+    } else {
+      go.resize = (unsigned long)(go.nb * __gmlf());
+    }
+  }
+  void __grequest(unsigned long cnt) {
+    double need = (n ? n + 1 : 0) / __gmlf();
+    unsigned long least = (unsigned long)need + ((double)(unsigned long)need < need);
+    unsigned long old = go.resize, to = __gnext(cnt > least ? cnt : least);
+    if (to != go.nb) __grehash(to);
+    else go.resize = old;
+  }
+  void __gforget(Node* p) {
+    void** sb = __gb();
+    unsigned long k = __gi(p, go.nb);
+    if (sb[k] != p) return;
+    Node* q = p->next;
+    sb[k] = q && __gi(q, go.nb) == k ? q : nullptr;
+  }
+  void __gzero() {
+    if (go.nb == 1) go.single = nullptr;
+    else __builtin_memset(go.first, 0, go.nb * sizeof(void*));
+  }
+  void __gcopied(const __ftl_otable& o) {  // a copy keeps the source's order and bucket count
+    go.append = false;
+    if (go.nb != o.go.nb) {
+      if (go.nb != 1) ::free(go.first);
+      go.first = o.go.nb == 1 ? nullptr : (void**)__ftl_buckets(o.go.nb, nullptr, nullptr);
+      go.nb = o.go.nb;
+    }
+    go.resize = o.go.resize;
+    __gzero();
+    void** sb = __gb();
+    for (Node* p = head; p; p = p->next)
+      if (unsigned long k = __gi(p, go.nb); !sb[k]) sb[k] = p;
+  }
+#endif
   unsigned long code(const K& k) const { return __h(k) * __ftl_hash_mul; }
   unsigned long codeOf(const Node* p) const {
     if constexpr (cache) return p->code;
@@ -222,6 +345,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     if (cnt > (1UL << 40) >> s) throw bad_alloc();
   }
   void reserve(unsigned long cnt) {
+#ifdef __FTL_STRICT_STD
+    this->__grequest((unsigned long)(cnt / this->__gmlf()));
+#endif
     __cap(cnt, ls);
     cnt <<= ls;
     if (cnt > (nb == 2 ? (unsigned long)(ls ? 0 : tiny) : nb)) reindex(16UL << (cnt > 16 ? 60 - __builtin_clzl(cnt - 1) : 0));
@@ -322,6 +448,18 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     if constexpr (M) {
       if (f) return linkBefore(nd, c, hint ? hint->next : f, hint != nullptr);
     }
+#ifdef __FTL_STRICT_STD
+    if (!go.append) {
+      __gneed();
+      void** sb = __gb();
+      unsigned long k = __gi(nd, go.nb);
+      __gput(nd, sb[k] ? (Node*)sb[k] : head);
+      sb[k] = nd;
+      place(nd, c);
+      n++;
+      return;
+    }
+#endif
     nd->next = nullptr;
     nd->prev = tail;
     if (tail) tail->next = nd;
@@ -331,6 +469,13 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     n++;
   }
   void linkBefore(Node* nd, unsigned long c, Node* f, bool same) {
+#ifdef __FTL_STRICT_STD
+    if (!go.append) {
+      __gneed();
+      void** sb = __gb();
+      if (unsigned long k = __gi(nd, go.nb); sb[k] == f) sb[k] = nd;
+    }
+#endif
     nd->next = f;
     nd->prev = f ? f->prev : tail;
     (nd->prev ? nd->prev->next : head) = nd;
@@ -349,6 +494,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     unlist(p);
   }
   void unlist(Node* p) {
+#ifdef __FTL_STRICT_STD
+    __gforget(p);
+#endif
     Node *pv = p->prev, *nx = p->next;
     if (pv) pv->next = nx;
     else head = nx;
@@ -397,6 +545,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     }
   }
   void wipe() {
+#ifdef __FTL_STRICT_STD
+    __gzero();
+#endif
     if constexpr (cache || is_integral_v<K> || requires { requires is_same_v<typename H::__ftl_primary, K>; }) {
       if ((unsigned long)n < nb >> 6) {
         for (Node* p = head; p; p = p->next) b[codeOf(p) >> sh] = nullptr;
@@ -425,6 +576,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     if (this == &o) return;
     clear();
     if (o.n) reserve((unsigned long)o.n);
+#ifdef __FTL_STRICT_STD
+    this->go.append = true;
+#endif
     for (Node* s = o.head; s; s = s->next) {
       const bool same = M && tail && __eq(tail->kv.first, s->kv.first);
       Node* nd = (Node*)__ftl_node_make<Node>();
@@ -439,6 +593,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
         attach(nd, c, nullptr, nullptr);
       }
     }
+#ifdef __FTL_STRICT_STD
+    this->__gcopied(o);
+#endif
   }
   void assign_reusing(const __ftl_otable& o) {
     if (this == &o) return;
@@ -449,6 +606,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
       n = 0;
     }
     if (o.n) reserve((unsigned long)o.n);
+#ifdef __FTL_STRICT_STD
+    this->go.append = true;
+#endif
     for (Node* s = o.head; s; s = s->next) {
       const bool same = M && tail && __eq(tail->kv.first, s->kv.first);
       Node* nd = old.p;
@@ -469,8 +629,14 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
         attach(nd, c, nullptr, nullptr);
       }
     }
+#ifdef __FTL_STRICT_STD
+    this->__gcopied(o);
+#endif
   }
   ~__ftl_otable() {
+#ifdef __FTL_STRICT_STD
+    if (go.nb != 1) ::free(go.first);
+#endif
     freeNodes();
     if (nb != 2) ::free(b);
   }
@@ -489,6 +655,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
   Node* localFirst(unsigned long i) const { return i < bucket_count() ? skip(bk()[nb == 2 ? i >> 1 : i], i) : nullptr; }
   Node* localNext(Node* p, unsigned long i) const { return skip(p->bn, i); }
   void rehash_req(unsigned long cnt) {
+#ifdef __FTL_STRICT_STD
+    __grequest(cnt);
+#endif
     if (nb == 2 && cnt <= tiny && n <= tiny && !ls) return;
     __cap(cnt, 0);
     unsigned long c = 16;
@@ -1019,6 +1188,9 @@ template <class K, class V, class H, class E, bool M, class A> struct __ftl_aota
     for (Node* p = this->tail; p; p = p->prev) this->place(p, this->codeOf(p));
   }
   void reserve(unsigned long cnt) {
+#ifdef __FTL_STRICT_STD
+    this->__grequest((unsigned long)(cnt / this->__gmlf()));
+#endif
     this->__cap(cnt, this->ls);
     cnt <<= this->ls;
     if (cnt > (this->nb == 2 ? 0 : this->nb)) reindex(16UL << (cnt > 16 ? 60 - __builtin_clzl(cnt - 1) : 0));
@@ -1027,6 +1199,9 @@ template <class K, class V, class H, class E, bool M, class A> struct __ftl_aota
     if (this->nb == 2 || (unsigned long)this->n << this->ls >= this->nb) reindex(this->nb == 2 ? 16 : this->nb * 2);
   }
   void rehash_req(unsigned long cnt) {
+#ifdef __FTL_STRICT_STD
+    __grequest(cnt);
+#endif
     if (this->nb == 2 && cnt <= this->tiny && !this->n && !this->ls) return;
     this->__cap(cnt, 0);
     unsigned long c = 16;
@@ -1082,6 +1257,9 @@ template <class K, class V, class H, class E, bool M, class A> struct __ftl_aota
   template <bool Mv, class T> void __fill(T& o, Node* old = nullptr) {
     __spare sp{this, old};
     if (o.n) reserve((unsigned long)o.n);
+#ifdef __FTL_STRICT_STD
+    this->go.append = true;
+#endif
     for (Node* s = o.head; s; s = s->next) {
       const bool same = M && this->tail && this->__eq(this->tail->kv.first, s->kv.first);
       Node* nd;
@@ -1107,6 +1285,9 @@ template <class K, class V, class H, class E, bool M, class A> struct __ftl_aota
         this->attach(nd, c, nullptr, nullptr);
       }
     }
+#ifdef __FTL_STRICT_STD
+    this->__gcopied(o);
+#endif
   }
   void assign(const __ftl_aotable& o) {
     if (this == &o) return;
@@ -1192,6 +1373,9 @@ template <class F> struct __ftl_ualloc : F {
     auto sw = [](auto& a, auto& b) { auto v = a; a = b, b = v; };
     if constexpr (Fn) __ftl_adl_swap(x.__h, y.__h), __ftl_adl_swap(x.__e, y.__e);
     sw(x.b, y.b), sw(x.nb, y.nb), sw(x.sh, y.sh), sw(x.ls, y.ls), sw(x.n, y.n), sw(x.head, y.head), sw(x.tail, y.tail);
+#ifdef __FTL_STRICT_STD
+    sw(x.go, y.go);
+#endif
     if constexpr (Al) __ftl_adl_swap(x.__na(), y.__na());
   }
   void __move_elems(__ftl_ualloc& o) {

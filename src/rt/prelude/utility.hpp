@@ -551,6 +551,31 @@ template <class V, class I, class C> void __ftl_heap_up(I base, long at, V&& v, 
   }
   base[at] = static_cast<V&&>(v);
 }
+#ifdef __FTL_STRICT_STD
+// libstdc++'s __adjust_heap: walk the hole to a leaf along the larger children, then push the value back up, so
+// equal elements end up where GCC leaves them
+template <class V, class I, class C> void __ftl_heap_down(I base, long at, long n, V&& v, C& cmp) {
+  long top = at, kid = at;
+  while (kid < (n - 1) / 2) {
+    kid = 2 * (kid + 1);
+    if (cmp(base[kid], base[kid - 1])) kid--;
+    base[at] = static_cast<V&&>(base[kid]);
+    at = kid;
+  }
+  if (!(n & 1) && kid == (n - 2) / 2) {
+    kid = 2 * (kid + 1);
+    base[at] = static_cast<V&&>(base[kid - 1]);
+    at = kid - 1;
+  }
+  while (at > top) {
+    long parent = (at - 1) / 2;
+    if (!cmp(base[parent], v)) break;
+    base[at] = static_cast<V&&>(base[parent]);
+    at = parent;
+  }
+  base[at] = static_cast<V&&>(v);
+}
+#else
 template <class V, class I, class C> void __ftl_heap_down(I base, long at, long n, V&& v, C& cmp) {
   for (long kid = 2 * at + 1; kid < n; kid = 2 * at + 1) {
     if (kid + 1 < n && cmp(base[kid], base[kid + 1])) kid++;
@@ -560,6 +585,7 @@ template <class V, class I, class C> void __ftl_heap_down(I base, long at, long 
   }
   base[at] = static_cast<V&&>(v);
 }
+#endif
 template <class V, class I, class C> void __ftl_heap_build(I base, long n, C& cmp) {
   for (long k = n / 2 - 1; k >= 0; k--) {
     V v = static_cast<V&&>(base[k]);
@@ -579,6 +605,93 @@ template <class V, class I, class C> void __ftl_heap_take_top(I base, long n, I 
 template <class V, class I, class C> void __ftl_heap_drain(I base, long n, C& cmp) {
   for (; n > 1; n--) __ftl_heap_take_top<V>(base, n - 1, base + (n - 1), cmp);
 }
+#ifdef __FTL_STRICT_STD
+// libstdc++'s introsort and introselect, step for step: equal elements come out in GCC's order
+template <class I> void __ftl_gsl_swap(I a, I b) { __ftl_adl_swap(*a, *b); }
+template <class I, class C> I __ftl_gsl_partition(I first, I last, C& cmp) {
+  I a = first + 1, b = first + (last - first) / 2, c = last - 1;
+  if (cmp(*a, *b)) {
+    if (cmp(*b, *c)) __ftl_gsl_swap(first, b);
+    else if (cmp(*a, *c)) __ftl_gsl_swap(first, c);
+    else __ftl_gsl_swap(first, a);
+  } else if (cmp(*a, *c)) __ftl_gsl_swap(first, a);
+  else if (cmp(*b, *c)) __ftl_gsl_swap(first, c);
+  else __ftl_gsl_swap(first, b);
+  I lo = first + 1, hi = last;
+  for (;;) {
+    while (cmp(*lo, *first)) ++lo;
+    --hi;
+    while (cmp(*first, *hi)) --hi;
+    if (!(lo < hi)) return lo;
+    __ftl_gsl_swap(lo, hi);
+    ++lo;
+  }
+}
+template <class I, class C> void __ftl_gsl_linear(I last, C& cmp) {
+  auto v = static_cast<remove_reference_t<decltype(*last)>&&>(*last);
+  I next = last - 1;
+  while (cmp(v, *next)) {
+    *last = static_cast<decltype(v)&&>(*next);
+    last = next;
+    --next;
+  }
+  *last = static_cast<decltype(v)&&>(v);
+}
+template <class I, class C> void __ftl_gsl_insertion(I first, I last, C& cmp) {
+  if (first == last) return;
+  for (I i = first + 1; i != last; ++i) {
+    if (cmp(*i, *first)) {
+      auto v = static_cast<remove_reference_t<decltype(*i)>&&>(*i);
+      for (I j = i; j != first; --j) *j = static_cast<decltype(v)&&>(*(j - 1));
+      *first = static_cast<decltype(v)&&>(v);
+    } else __ftl_gsl_linear(i, cmp);
+  }
+}
+template <class I, class C> void __ftl_gsl_heap_select(I first, I mid, I last, C& cmp) {
+  using V = remove_cvref_t<decltype(*first)>;
+  long k = mid - first;
+  __ftl_heap_build<V>(first, k, cmp);
+  for (I i = mid; i < last; ++i)
+    if (cmp(*i, *first)) __ftl_heap_take_top<V>(first, k, i, cmp);
+}
+template <class I, class C> void __ftl_gsl_intro(I first, I last, long budget, C& cmp) {
+  while (last - first > 16) {
+    if (budget-- == 0) {
+      using V = remove_cvref_t<decltype(*first)>;
+      __ftl_gsl_heap_select(first, last, last, cmp);
+      __ftl_heap_drain<V>(first, last - first, cmp);
+      return;
+    }
+    I cut = __ftl_gsl_partition(first, last, cmp);
+    __ftl_gsl_intro(cut, last, budget, cmp);
+    last = cut;
+  }
+}
+template <class I, class C> void __ftl_gsl_sort(I first, I last, C& cmp) {
+  if (first == last) return;
+  long n = last - first;
+  __ftl_gsl_intro(first, last, 2 * (63 - __builtin_clzl((unsigned long)n)), cmp);
+  if (n > 16) {
+    __ftl_gsl_insertion(first, first + 16, cmp);
+    for (I i = first + 16; i != last; ++i) __ftl_gsl_linear(i, cmp);
+  } else __ftl_gsl_insertion(first, last, cmp);
+}
+template <class I, class C> void __ftl_gsl_nth(I first, I nth, I last, C& cmp) {
+  if (first == last || nth == last) return;
+  long budget = 2 * (63 - __builtin_clzl((unsigned long)(last - first)));
+  while (last - first > 3) {
+    if (budget-- == 0) {
+      __ftl_gsl_heap_select(first, nth + 1, last, cmp);
+      __ftl_gsl_swap(first, nth);
+      return;
+    }
+    I cut = __ftl_gsl_partition(first, last, cmp);
+    if (cut <= nth) first = cut;
+    else last = cut;
+  }
+  __ftl_gsl_insertion(first, last, cmp);
+}
+#endif
 template <class I, class C> long __ftl_heap_extent(I base, long n, C& cmp) {
   for (long k = 1; k < n; k++)
     if (cmp(base[(k - 1) / 2], base[k])) return k;
