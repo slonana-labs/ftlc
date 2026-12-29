@@ -255,12 +255,15 @@ constexpr EvexOp evex_table[] = {
     {"valignd", 'I', 3, 1, 0x03, 0, 0, 0, 4, 0, 0}, {"valignq", 'I', 3, 1, 0x03, 0, 1, 0, 8, 0, 0},
     {"vandnpd", 'R', 1, 1, 0x55, 0, 1, 0, 8, 0, 1}, {"vandnps", 'R', 1, 0, 0x55, 0, 0, 0, 4, 0, 1},
     {"vandpd", 'R', 1, 1, 0x54, 0, 1, 0, 8, 0, 1}, {"vandps", 'R', 1, 0, 0x54, 0, 0, 0, 4, 0, 1},
-    {"vbroadcasti32x4", '2', 2, 1, 0x5A, 0, 0, 16, 0, 0, 0}, {"vbroadcasti64x2", '2', 2, 1, 0x5A, 0, 1, 16, 0, 0, 0},
+    {"vbroadcasti32x4", '2', 2, 1, 0x5A, 0, 0, 16, 0, 0, 0}, {"vbroadcasti32x8", '2', 2, 1, 0x5B, 0, 0, 32, 0, 0, 0},
+    {"vbroadcasti64x2", '2', 2, 1, 0x5A, 0, 1, 16, 0, 0, 0}, {"vbroadcasti64x4", '2', 2, 1, 0x5B, 0, 1, 32, 0, 0, 0},
     {"vcmppd", 'I', 1, 1, 0xC2, 0, 1, 0, 8, 1, 1}, {"vcmpps", 'I', 1, 0, 0xC2, 0, 0, 0, 4, 1, 1},
     {"vcompresspd", 'S', 2, 1, 0x8A, 0, 1, 8, 0, 0, 0}, {"vcompressps", 'S', 2, 1, 0x8A, 0, 0, 4, 0, 0, 0},
     {"vdivpd", 'R', 1, 1, 0x5E, 0, 1, 0, 8, 0, 1}, {"vdivps", 'R', 1, 0, 0x5E, 0, 0, 0, 4, 0, 1},
     {"vexpandpd", '2', 2, 1, 0x88, 0, 1, 8, 0, 0, 0}, {"vexpandps", '2', 2, 1, 0x88, 0, 0, 4, 0, 0, 0},
-    {"vextracti32x4", 'X', 3, 1, 0x39, 0, 0, 16, 0, 0, 0}, {"vextracti64x2", 'X', 3, 1, 0x39, 0, 1, 16, 0, 0, 0},
+    {"vextractf32x4", 'X', 3, 1, 0x19, 0, 0, 16, 0, 0, 0}, {"vextractf64x4", 'X', 3, 1, 0x1B, 0, 1, 32, 0, 0, 0},
+    {"vextracti32x4", 'X', 3, 1, 0x39, 0, 0, 16, 0, 0, 0}, {"vextracti32x8", 'X', 3, 1, 0x3B, 0, 0, 32, 0, 0, 0},
+    {"vextracti64x2", 'X', 3, 1, 0x39, 0, 1, 16, 0, 0, 0}, {"vextracti64x4", 'X', 3, 1, 0x3B, 0, 1, 32, 0, 0, 0},
     {"vfmadd132pd", 'R', 2, 1, 0x98, 0, 1, 0, 8, 0, 2}, {"vfmadd132ps", 'R', 2, 1, 0x98, 0, 0, 0, 4, 0, 1},
     {"vfmadd213pd", 'R', 2, 1, 0xA8, 0, 1, 0, 8, 0, 2}, {"vfmadd213ps", 'R', 2, 1, 0xA8, 0, 0, 0, 4, 0, 1},
     {"vfmadd231pd", 'R', 2, 1, 0xB8, 0, 1, 0, 8, 0, 2}, {"vfmadd231ps", 'R', 2, 1, 0xB8, 0, 0, 0, 4, 0, 1},
@@ -280,7 +283,9 @@ constexpr EvexOp evex_table[] = {
     {"vfnmsub213pd", 'R', 2, 1, 0xAE, 0, 1, 0, 8, 0, 2}, {"vfnmsub213ps", 'R', 2, 1, 0xAE, 0, 0, 0, 4, 0, 1},
     {"vfnmsub231pd", 'R', 2, 1, 0xBE, 0, 1, 0, 8, 0, 2}, {"vfnmsub231ps", 'R', 2, 1, 0xBE, 0, 0, 0, 4, 0, 1},
     {"vgf2p8affineinvqb", 'I', 3, 1, 0xCF, 0, 1, 0, 8, 0, 2}, {"vgf2p8affineqb", 'I', 3, 1, 0xCE, 0, 1, 0, 8, 0, 2},
-    {"vgf2p8mulb", 'R', 2, 1, 0xCF, 0, 0, 0, 0, 0, 1}, {"vmaxpd", 'R', 1, 1, 0x5F, 0, 1, 0, 8, 0, 1},
+    {"vgf2p8mulb", 'R', 2, 1, 0xCF, 0, 0, 0, 0, 0, 1}, {"vinserti32x4", 'I', 3, 1, 0x38, 0, 0, 16, 0, 0, 0},
+    {"vinserti32x8", 'I', 3, 1, 0x3A, 0, 0, 32, 0, 0, 0}, {"vinserti64x2", 'I', 3, 1, 0x38, 0, 1, 16, 0, 0, 0},
+    {"vinserti64x4", 'I', 3, 1, 0x3A, 0, 1, 32, 0, 0, 0}, {"vmaxpd", 'R', 1, 1, 0x5F, 0, 1, 0, 8, 0, 1},
     {"vmaxps", 'R', 1, 0, 0x5F, 0, 0, 0, 4, 0, 1}, {"vminpd", 'R', 1, 1, 0x5D, 0, 1, 0, 8, 0, 1},
     {"vminps", 'R', 1, 0, 0x5D, 0, 0, 0, 4, 0, 1}, {"vmovapd", '2', 1, 1, 0x28, 0, 1, 0, 0, 0, 1},
     {"vmovapd", 'S', 1, 1, 0x29, 0, 1, 0, 0, 0, 1}, {"vmovaps", '2', 1, 0, 0x28, 0, 0, 0, 0, 0, 1},
@@ -388,7 +393,9 @@ constexpr EvexOp evex_table[] = {
     {"vpunpckhwd", 'R', 1, 1, 0x69, 0, 0, 0, 0, 0, 1}, {"vpunpcklbw", 'R', 1, 1, 0x60, 0, 0, 0, 0, 0, 1},
     {"vpunpckldq", 'R', 1, 1, 0x62, 0, 0, 0, 4, 0, 1}, {"vpunpcklqdq", 'R', 1, 1, 0x6C, 0, 1, 0, 8, 0, 1},
     {"vpunpcklwd", 'R', 1, 1, 0x61, 0, 0, 0, 0, 0, 1}, {"vpxord", 'R', 1, 1, 0xEF, 0, 0, 0, 4, 0, 0},
-    {"vpxorq", 'R', 1, 1, 0xEF, 0, 1, 0, 8, 0, 0}, {"vshufpd", 'I', 1, 1, 0xC6, 0, 1, 0, 8, 0, 1},
+    {"vpxorq", 'R', 1, 1, 0xEF, 0, 1, 0, 8, 0, 0}, {"vshuff32x4", 'I', 3, 1, 0x23, 0, 0, 0, 4, 0, 0},
+    {"vshuff64x2", 'I', 3, 1, 0x23, 0, 1, 0, 8, 0, 0}, {"vshufi32x4", 'I', 3, 1, 0x43, 0, 0, 0, 4, 0, 0},
+    {"vshufi64x2", 'I', 3, 1, 0x43, 0, 1, 0, 8, 0, 0}, {"vshufpd", 'I', 1, 1, 0xC6, 0, 1, 0, 8, 0, 1},
     {"vshufps", 'I', 1, 0, 0xC6, 0, 0, 0, 4, 0, 1}, {"vsqrtpd", '2', 1, 1, 0x51, 0, 1, 0, 8, 0, 1},
     {"vsqrtps", '2', 1, 0, 0x51, 0, 0, 0, 4, 0, 1}, {"vsubpd", 'R', 1, 1, 0x5C, 0, 1, 0, 8, 0, 1},
     {"vsubps", 'R', 1, 0, 0x5C, 0, 0, 0, 4, 0, 1}, {"vunpckhpd", 'R', 1, 1, 0x15, 0, 1, 0, 8, 0, 1},
@@ -882,14 +889,15 @@ struct Assembler {
         if (has_imm
             && (ops[0].mask || ops[0].zero || ops[0].bcst || !ops[0].sym.empty() || ops[0].imm < 0 || ops[0].imm > 255))
             return bad();
-        bool dst_ok = part ? dst.kind == 'm' || (dst.vec() && dst.cls == 16)
+        bool dst_ok = part ? dst.kind == 'm' || (dst.vec() && dst.cls == e->tuple)
                            : vreg(dst) || (e->form == 'S' && dst.kind == 'm');
         if (kd ? !(dst.kind == 'r' && dst.cls == 9) : !dst_ok) return bad();
         if (src && !vreg(*src)) return bad();
         if (vv && !vreg(*vv)) return bad();
         if (rm.kind == 'm') {
             if (rm.bcst && (!e->bc || rm.bcst * e->bc != cls)) return bad();
-        } else if (e->tuple == 16 || e->form == 'B' ? !(rm.vec() && rm.cls == 16) : !vreg(rm)) {  // B: scalar broadcast
+        } else if (e->tuple >= 16 || e->form == 'B' ? !(rm.vec() && rm.cls == (e->form == 'B' ? 16 : e->tuple))
+                                                    : !vreg(rm)) {  // a 128 or 256 bit part, or B: scalar broadcast
             return bad();
         } else if (rm.bcst) {
             return bad();

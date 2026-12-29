@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstdint>
 alignas(64) static uint32_t A[16], B[16], I[16] = {15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0};
-alignas(64) static uint32_t out[16 * 16 + 64];
+alignas(64) static uint32_t out[16 * 20 + 64];
 static void dump(const uint32_t* p) { for (int i = 0; i < 16; ++i) printf("%u ", p[i]); printf("\n"); }
 int main() {
   if (!__builtin_cpu_supports("avx512f") || !__builtin_cpu_supports("avx512vl")) { printf("skipped\n"); return 0; }
@@ -45,7 +45,15 @@ int main() {
                "vmovdqu64 %%zmm3, 896(%0)\n\t"
                "vpermq %%zmm0, %%zmm2, %%zmm3\n\t"
                "vmovdqu64 %%zmm3, 960(%0)\n\t"
+               "vextracti64x4 $1, %%zmm0, %%ymm3\n\t"
+               "vmovdqu64 %%zmm3, 1024(%0)\n\t"
+               "vshufi32x4 $0x4e, %%zmm1, %%zmm0, %%zmm3\n\t"
+               "vmovdqu64 %%zmm3, 1088(%0)\n\t"
+               "vinserti64x4 $1, (%2), %%zmm0, %%zmm3\n\t"
+               "vmovdqu64 %%zmm3, 1152(%0)\n\t"
+               "vinserti32x4 $2, %%xmm1, %%zmm0, %%zmm3\n\t"
+               "vmovdqu64 %%zmm3, 1216(%0)\n\t"
                "vzeroupper"
                :: "r"(out), "r"(A), "r"(B), "r"(I) : "memory", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "rax");
-  for (int r = 0; r < 16; ++r) dump(out + 16 * r);
+  for (int r = 0; r < 20; ++r) dump(out + 16 * r);
 }
