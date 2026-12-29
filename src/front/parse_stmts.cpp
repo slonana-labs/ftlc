@@ -1107,7 +1107,20 @@ Stmt* Parser::naked_body(Func* f) {
         next();
         while (is(Tok::KwVolatile) || is_ident(S___volatile__)) next();
         expect(Tok::LParen);
-        while (is(Tok::StrLit)) text += lx_.strings[next().str];
+        String part;
+        while (is(Tok::StrLit)) part += lx_.strings[next().str];
+        // Extended syntax with nothing to substitute, `:::"memory"`: only the clobbers follow, and %% means %.
+        bool extended = false;
+        while (is(Tok::Colon) || is(Tok::ColonColon)) {
+            extended = true;
+            next();
+            while (is(Tok::StrLit) || is(Tok::Comma))
+                if (next().kind == Tok::StrLit && is(Tok::LParen))
+                    fatal(peek().loc(), "the asm of a naked function cannot have operands");
+        }
+        for (usize i = 0; extended && i + 1 < part.size(); ++i)
+            if (part[i] == '%' && part[i + 1] == '%') part.erase(i, 1);
+        text += part;
         if (!is(Tok::RParen)) fatal(peek().loc(), "the asm of a naked function cannot have operands");
         next();
         expect(Tok::Semi);
