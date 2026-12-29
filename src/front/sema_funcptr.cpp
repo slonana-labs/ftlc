@@ -1779,7 +1779,19 @@ bool Parser::build_fn_dispatchers() {
                 Vec<Expr*> from{c};
                 if (Type* rt = info.fty->base;
                     rt->is_class() && !is_rt_scalar(rt) && !(c->ty->is_class() && c->ty->sd == rt->sd))
-                    c = construct(info.fty->base, slot, from, loc, InitKind::Copy), slot = nullptr;
+                    {
+                        // Resolve a scalar result's conversion once: resolving it again in a later rebuild of this
+                        // dispatcher can pick the copy constructor, which recurses (optional<bool> from bool).
+                        Func* known = nullptr;
+                        for (auto& [from_ty, ctor] : fp_result_ctors_)
+                            if (from_ty == c->ty && ctor->cls->sd == rt->sd) known = ctor;
+                        Type* from_ty = c->ty;
+                        if (known) c = ctor_into(known, {slot, c}, loc);
+                        else if (c = construct(rt, slot, from, loc, InitKind::Copy); from_ty->is_scalar() && last_ctor_
+                                 && last_ctor_->cls && last_ctor_->cls->sd == rt->sd)
+                            fp_result_ctors_.push_back({from_ty, last_ctor_});
+                        slot = nullptr;
+                    }
                 else if (into_ret_slot(c, info.fty->base)) slot = nullptr;
                 if (!slot) body->list().push_back(expr_stmt(c, loc));
                 else body->list().push_back(expr_stmt(
@@ -1927,6 +1939,10 @@ bool Parser::build_fn_dispatchers() {
         };
         if (table) d->rare.own().fp_table.push_back({0, arm_of(nullptr)});
         for (Func* f : *all) {
+            // a function of another type gets here only through a cast, and its result cannot become a class value
+            if (Type* rt = info.fty->base; rt->is_class() && !is_rt_scalar(rt) && (unknown(f) || other_type(f))
+                && !(f->ty->base->is_class() && f->ty->base->sd == rt->sd))
+                continue;
             if (table && (open || data_arms || cxx() || f->ty->params.size() - f->hidden == args_end - first)) {
                 Func* t = arm_of(f);
                 Expr* c = mk(ExprKind::Call, info.fty->base, loc);

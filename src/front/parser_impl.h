@@ -3468,6 +3468,7 @@ class Parser : TokenCursor, ParseState, SoftState {
     StringSet fp_open_;
     StringSet fp_raw_;
     bool asm_gives_code_ = false;  // file-scope asm takes the address of a function
+    Vec<Pair<Type*, Func*>> fp_result_ctors_;  // scalar result type -> constructor of the class a pointer returns
     bool fp_to_data_ = false;
     StringSet fp_vals_to_data_;
     UnorderedMap<String, StringSet> fp_cast_from_;
