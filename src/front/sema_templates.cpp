@@ -3501,7 +3501,11 @@ Vec<TArg> Parser::parse_template_arg_list(TemplateDef* td_in, const Vec<Template
     if (targ_lists_ == 1 && fn_ == global_init_) {  // `A<C::K> C::f()`: find the C
         usize open = pos_;
         skip_angles();
-        while (is(Tok::Star) || is(Tok::Amp) || is(Tok::AmpAmp) || is(Tok::KwConst)) next();
+        // `decltype(A<C::K>{}) C::x` and `A<C::K> (C::x)`; a function template id before `(` is a call
+        const bool type_id = td_in && (td_in->is_class || td_in->is_alias);
+        while (is(Tok::Star) || is(Tok::Amp) || is(Tok::AmpAmp) || is(Tok::KwConst) || is(Tok::LBrace) || is(Tok::RBrace)
+               || is(Tok::RParen) || (type_id && is(Tok::LParen)))
+            next();
         u32 cls = 0;
         while (is(Tok::Ident) && peek(1).kind == Tok::ColonColon) cls = peek().sym, next(), next();
         targ_decl_owner_ = cls;
