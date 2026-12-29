@@ -9,6 +9,7 @@ for t in "$here"/*.cpp "$here"/*.c; do
   std=c++20; grep -q "^// std=c++17" "$t" && std=c++17
   more=(); [ -f "${t%.*}.2.${t##*.}" ] && more=("${t%.*}.2.${t##*.}")
   cc=$G; [[ $t = *.c ]] && std=gnu11 cc=${G/g++/gcc}
+  [ -f "${t%.*}.2.S" ] && more=("${t%.*}.2.S")
   if ! "$cc" -std=$std -w "${more[@]}" "$t" -o "$O/$n.g" 2>"$O/$n.g.err"; then echo "UNMEASURED $n (g++ failed)"; fail=$((fail+1)); continue; fi
   if FTLC_NOCACHE=1 "$F" -std=$std "${more[@]}" "$t" -o "$O/$n.f" 2>"$O/$n.f.err" && [ "$("$O/$n.f")" = "$("$O/$n.g")" ]; then pass=$((pass+1))
   else echo "FAIL $n"; fail=$((fail+1)); fi

@@ -5177,7 +5177,7 @@ void Parser::file_scope_asm() {
     auto trim = asm_trim;
     bool own_labels = text.starts_with(".ftl_assembly_file");
     af.own_labels = own_labels;
-    StringSet globals, weaks;
+    StringSet globals, weaks, commons;  // a .comm symbol yields to a real definition, as with ld
     for (StringView l : asm_split(text, '\n'))
         for (StringView st : asm_split(l, ';')) {
             usize sp = (st = trim(st)).find_first_of(" \t");
@@ -5218,6 +5218,7 @@ void Parser::file_scope_asm() {
             Var* v = static_cast<Var*>(e->p);
             if (Type* t = v->ty; t->kind == TypeKind::Array && t->count < 0 && t->base->size > 0 && !v->has_init)
                 v->ty = Types::array(t->base, i64((bytes.size() + t->base->size - 1) / t->base->size));
+            if (v->has_init && commons.contains(name)) return bytes.clear(), af.data_refs.resize(refs_from), name.clear();
             if (v->has_init && weaks.contains(name)) {
                 name += ".weak" + std::to_string(file);
                 e = nullptr;
@@ -5490,7 +5491,7 @@ void Parser::file_scope_asm() {
                 fatal(loc, "file-scope asm: '{}' needs a name and a size", dir);
             flush();
             name = String(trim(a[0]));
-            if (dir == ".comm") globals.insert(name);
+            if (dir == ".comm") globals.insert(name), weaks.insert(name), commons.insert(name);
             align = a.size() > 2 ? max<u32>(u32(number(a[2])), 1) : 1;
             block_labels.push_back({name, 0});
             bytes.resize(size_arg(a[1]));
@@ -7511,7 +7512,7 @@ void Parser::global_var_init(u32 name, Type* ty, DeclSpec& ds, SrcLoc loc) {
             return;
         }
         if (!ds.is_extern || init || paren) g->tls_undef = false;
-        if (!asm_blobs_.empty() && (init || paren) && asm_blobs_.contains(g))
+        if (!asm_blobs_.empty() && (init || paren) && asm_blobs_.contains(g) && !asm_weak_vars_.erase(g))  // weak and .comm yield
             fatal(loc, "multiple definition of '{}' (file-scope asm defines it too)",
                   interner().name(name));
         if (!asm_blobs_.empty()) retype_asm_data(g, ty);
