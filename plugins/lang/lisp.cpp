@@ -28,7 +28,9 @@ static constexpr Builtin builtins[] = {{"+", "add"}, {"-", "sub"}, {"*", "mul"},
     {"first", "car_"}, {"rest", "cdr_"}, {"second", "second"}, {"cadr", "second"}, {"third", "third"}, {"list", "list"},
     {"list*", "list_star"}, {"append", "append"}, {"reverse", "reverse"}, {"length", "length"}, {"nth", "nth"},
     {"nthcdr", "nthcdr"}, {"last", "last"}, {"member", "member"}, {"assoc", "assoc"}, {"funcall", "funcall"},
-    {"apply", "apply"}, {"mapcar", "mapcar"}, {"mapc", "mapc"}, {"reduce", "reduce"}, {"remove-if", "remove_if"},
+    {"apply", "apply"}, {"mapcar", "mapcar"}, {"mapc", "mapc"}, {"reduce", "reduce_"}, {"find", "find_"}, {"position", "position"},
+    {"count", "count"}, {"every", "every"}, {"some", "some"}, {"string", "string_"}, {"string=", "string_eq"},
+    {"subseq", "subseq"}, {"make-array", "make_array"}, {"aref", "aref"}, {"remove-if", "remove_if"},
     {"remove-if-not", "remove_if_not"}, {"find-if", "find_if"}, {"sort", "sort"},
     {"make-hash-table", "make_hash_table"}, {"gethash", "gethash"}, {"remhash", "remhash"},
     {"hash-table-count", "hash_table_count"}, {"concatenate", "concatenate"}, {"string-upcase", "string_upcase"},
@@ -189,14 +191,29 @@ struct Compiler {
         Vec<String> inner = scope;
         String r = "[=](const __cl::Args& a) -> __cl::V {";
         usize n = 0;
-        bool rest = false;
+        bool rest = false, optional = false;
+        usize most = 0;
         for (usize k = 0; k < params.list.size(); ++k) {
             const Form& p = params.list[k];
+            if (p.is("&optional")) {
+                optional = true;
+                continue;
+            }
+            if (optional && !p.is("&rest")) {
+                bool full = p.kind == F::List && !p.list.empty();
+                const Form& q = full ? p.list[0] : p;
+                if (q.kind != F::Symbol || has(globals, q.text)) return fail(p.at, "bad &optional parameter");
+                String other = full && p.list.size() > 1 ? expr(p.list[1], inner) : "__cl::nil()";
+                usize k0 = n + most++;
+                r += "__cl::Var " + mangle(q.text, "l_") + " = __cl::var(a.size() > " + std::to_string(k0) + " ? a[" + std::to_string(k0)
+                     + "] : __cl::V(" + other + "));";
+                inner.push_back(q.text);
+                continue;
+            }
             if (p.is("&rest")) {
                 if (k + 2 != params.list.size()) return fail(p.at, "&rest takes one last variable");
                 const Form& q = params.list[++k];
-                r += "__cl::Var " + mangle(q.text, "l_") + " = __cl::var(__cl::list_of(__cl::Args(a.begin() + "
-                     + std::to_string(n) + ", a.end())));";
+                r += "__cl::Var " + mangle(q.text, "l_") + " = __cl::var(__cl::rest_of(a, " + std::to_string(n + most) + "));";
                 inner.push_back(q.text), rest = true;
                 continue;
             }
@@ -205,7 +222,7 @@ struct Compiler {
             r += "__cl::Var " + mangle(p.text, "l_") + " = __cl::var(__cl::arg(a, " + std::to_string(n++) + "));";
             inner.push_back(p.text);
         }
-        r += "__cl::arity(a, " + std::to_string(n) + ", " + (rest ? String("~0ul") : std::to_string(n)) + ");";
+        r += "__cl::arity(a, " + std::to_string(n) + ", " + (rest ? String("~0ul") : std::to_string(n + most)) + ");";
         return r + block(name, body_of(v, from), inner) + "}";
     }
 
@@ -262,11 +279,54 @@ struct Compiler {
                 return "([&]() -> __cl::V { __cl::V c = " + expr(place.list[1], scope) + "; __cl::V x = " + value
                        + "; if (!__cl::is(c, __cl::T::Cons)) __cl::die(\"setf of a non-cons\"); c.p->"
                        + (h.is("car") || h.is("first") ? "car" : "cdr") + " = x; return x; }())";
+            if (h.is("aref") && place.list.size() == 3)
+                return "([&]() -> __cl::V { __cl::Args k = " + args(place.list, 1, scope) + "; __cl::V x = " + value
+                       + "; __cl::element(k[0], k[1]) = x; return x; }())";
             if (h.is("gethash") && (place.list.size() == 3 || place.list.size() == 4))
                 return "([&]() -> __cl::V { __cl::Args k = " + args(place.list, 1, scope)
                        + "; return __cl::puthash(k[0], k[1], " + value + "); }())";
         }
         return fail(place.at, "setf of this place is not supported");
+    }
+
+    // (do ((var init step)...) (end-test result...) body...)
+    String iterate(const Form& f, const Vec<String>& scope, bool sequential) {
+        const Vec<Form>& v = f.list;
+        if (v.size() < 3 || v[1].kind != F::List || v[2].kind != F::List || v[2].list.empty())
+            return fail(f.at, "do needs bindings and an end test");
+        Vec<String> inner = scope;
+        String r, names;
+        for (const Form& b : v[1].list) {
+            if (b.kind != F::List || b.list.empty() || b.list[0].kind != F::Symbol) return fail(b.at, "bad do binding");
+            const String& name = b.list[0].text;
+            if (has(globals, name)) return fail(b.at, "rebinding the special variable " + name + " is not supported");
+            String init = b.list.size() > 1 ? expr(b.list[1], sequential ? inner : scope) : "__cl::nil()";
+            String t = "t" + std::to_string(next_temp++), decl = "__cl::Var " + mangle(name, "l_") + " = __cl::var(" + t + ");";
+            r += "__cl::V " + t + " = " + init + ";";
+            if (sequential) r += decl;
+            else names += decl;
+            inner.push_back(name);
+        }
+        r += names;
+        blocks.push_back({"nil", next_tag++, false});
+        String loop = "while (!__cl::truth(" + expr(v[2].list[0], inner) + ")) {";
+        for (usize k = 3; k < v.size(); ++k) loop += "(void)" + expr(v[k], inner) + ";";
+        // do steps all variables at once, do* one after another
+        String later;
+        for (const Form& b : v[1].list) {
+            if (b.list.size() < 3) continue;
+            String var = mangle(b.list[0].text, "l_"), t = "t" + std::to_string(next_temp++);
+            if (sequential) loop += "*" + var + " = " + expr(b.list[2], inner) + ";";
+            else loop += "__cl::V " + t + " = " + expr(b.list[2], inner) + ";", later += "*" + var + " = " + t + ";";
+        }
+        loop += later + "}";
+        String result = "return " + body(v[2].list, 1, inner) + ";";
+        Block done = blocks.back();
+        blocks.pop_back();
+        if (done.used)
+            return "([&]() -> __cl::V { try {" + r + loop + result + "} catch (__cl::Return& x) { if (x.tag != "
+                   + std::to_string(done.tag) + ") throw; return x.value; }}())";
+        return "([&]() -> __cl::V {" + r + loop + result + "}())";
     }
 
     String loop(const Form& f, const Vec<String>& scope) {
@@ -421,6 +481,25 @@ struct Compiler {
             return "([&]() -> __cl::V { try {" + head + "} catch (__cl::Return& r) { if (r.tag != "
                    + std::to_string(done.tag) + ") throw; return r.value; } return " + result + ";}())";
         }
+        if (h.is("case")) {
+            if (!at_least(2)) return "";
+            String r = "([&]() -> __cl::V { __cl::V k = " + expr(v[1], scope) + ";";
+            for (usize k = 2; k < v.size(); ++k) {
+                if (v[k].kind != F::List || v[k].list.empty()) return fail(v[k].at, "bad case clause");
+                const Form& keys = v[k].list[0];
+                String test;
+                if (keys.is("t") || keys.is("otherwise")) test = "true";
+                else if (keys.kind == F::List) {
+                    test = "false";
+                    for (const Form& one : keys.list) test += " || __cl::eql_(k, " + datum(one) + ")";
+                } else {
+                    test = "__cl::eql_(k, " + datum(keys) + ")";
+                }
+                r += "if (" + test + ") return " + body(v[k].list, 1, scope) + ";";
+            }
+            return r + "return __cl::nil();}())";
+        }
+        if (h.is("do") || h.is("do*")) return iterate(f, scope, h.is("do*"));
         if (h.is("loop")) return loop(f, scope);
         for (StringView bad : {"defun", "defvar", "defparameter", "defconstant"})
             if (h.is(bad)) return fail(f.at, h.text + " is only supported at top level");

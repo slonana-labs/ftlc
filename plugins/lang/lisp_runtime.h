@@ -20,7 +20,7 @@ struct Obj;
 struct V { std::shared_ptr<Obj> p; };
 using Args = std::vector<V>;
 using Fn = std::function<V(const Args&)>;
-enum class T { Int, Float, Str, Sym, Cons, Fun, Table };
+enum class T { Int, Float, Str, Sym, Cons, Fun, Table, Vec };
 struct Obj {
   T t;
   long long i = 0;
@@ -29,6 +29,7 @@ struct Obj {
   V car, cdr;
   Fn fn;
   std::map<std::string, std::pair<V, V>> table;
+  std::vector<V> vec;
 };
 using Var = std::shared_ptr<V>;
 struct Return { int tag; V value; };
@@ -37,7 +38,7 @@ struct Return { int tag; V value; };
 inline V make(T t) { V v{std::make_shared<Obj>()}; v.p->t = t; return v; }
 inline V nil() { return V{}; }
 inline V num(long long i) { V v = make(T::Int); v.p->i = i; return v; }
-inline V flo(double f) { V v = make(T::Float); v.p->f = f; return v; }
+inline V flo(double f) { V v = make(T::Float); v.p->f = (float)f; return v; }
 inline V str(const std::string& s) { V v = make(T::Str); v.p->s = s; return v; }
 inline V sym(const char* s) { V v = make(T::Sym); v.p->s = s; return v; }
 inline V tee() { static V t = sym("T"); return t; }
@@ -59,6 +60,8 @@ inline V list_of(const Args& a, V tail = V{}) {
   for (unsigned long i = a.size(); i-- > 0;) tail = cons(a[i], tail);
   return tail;
 }
+// the arguments from index i, as a list
+inline V rest_of(const Args& a, unsigned long i) { return i < a.size() ? list_of(Args(a.begin() + i, a.end())) : nil(); }
 inline const V& arg(const Args& a, unsigned long i) {
   if (i >= a.size()) die("too few arguments");
   return a[i];
@@ -74,17 +77,35 @@ inline double real(const V& v) {
 }
 inline bool floats(const V& a, const V& b) { real(a), real(b); return a.p->t == T::Float || b.p->t == T::Float; }
 
+// the shortest digits that read back as the same single float
+inline std::string show_float(float f) {
+  if (f == 0) return std::signbit(f) ? "-0.0" : "0.0";
+  char b[64];
+  for (int p = 0; p < 9; ++p) {
+    std::snprintf(b, sizeof b, "%.*e", p, (double)f);
+    if (std::strtof(b, nullptr) == f) break;
+  }
+  std::string digits, sign = f < 0 ? "-" : "";
+  const char* c = b + (f < 0);
+  for (; *c && *c != 'e'; ++c) if (*c != '.') digits += *c;
+  int e = (int)std::strtol(c + 1, nullptr, 10);
+  while (digits.size() > 1 && digits.back() == '0') digits.pop_back();
+  float m = std::fabs(f);
+  if (m < 1e-3f || m >= 1e7f) return sign + digits[0] + "." + (digits.size() > 1 ? digits.substr(1) : "0") + "e" + std::to_string(e);
+  if (e < 0) return sign + "0." + std::string(-e - 1, '0') + digits;
+  while ((int)digits.size() < e + 2) digits += '0';
+  return sign + digits.substr(0, e + 1) + "." + digits.substr(e + 1);
+}
 inline std::string show(const V& v, bool readable) {
   if (!v.p) return "NIL";
   Obj& o = *v.p;
   switch (o.t) {
     case T::Int: return std::to_string(o.i);
-    case T::Float: {
-      char b[64];
-      std::snprintf(b, sizeof b, "%.15g", o.f);
-      std::string s = b;
-      if (s.find_first_of(".einf") == std::string::npos) s += ".0";
-      return s;
+    case T::Float: return show_float((float)o.f);
+    case T::Vec: {
+      std::string s = "#(";
+      for (unsigned long i = 0; i < o.vec.size(); ++i) s += (i ? " " : "") + show(o.vec[i], readable);
+      return s + ")";
     }
     case T::Str: {
       if (!readable) return o.s;
@@ -305,6 +326,70 @@ inline V sort(const Args& a) {
   return list_of(l);
 }
 
+inline V reduce_(const Args& a) {
+  if (a.size() == 4) {
+    if (!is(a[2], T::Sym) || a[2].p->s != ":INITIAL-VALUE") die("reduce: only :initial-value is supported");
+    V r = a[3];
+    for (const V& v : items(a[1])) r = call(a[0], {r, v});
+    return r;
+  }
+  return reduce(a);
+}
+inline V find_(const Args& a) {
+  arity(a, 2, 2);
+  for (const V& v : items(a[1])) if (eql_(a[0], v)) return v;
+  return nil();
+}
+inline V position(const Args& a) {
+  arity(a, 2, 2);
+  long long i = 0;
+  for (const V& v : items(a[1])) { if (eql_(a[0], v)) return num(i); ++i; }
+  return nil();
+}
+inline V count(const Args& a) {
+  arity(a, 2, 2);
+  long long n = 0;
+  for (const V& v : items(a[1])) n += eql_(a[0], v);
+  return num(n);
+}
+inline V every(const Args& a) { arity(a, 2, 2); for (const V& v : items(a[1])) if (!truth(call(a[0], {v}))) return nil(); return tee(); }
+inline V some(const Args& a) { arity(a, 2, 2); for (const V& v : items(a[1])) { V r = call(a[0], {v}); if (truth(r)) return r; } return nil(); }
+inline V string_(const Args& a) { arity(a, 1, 1); return str(show(a[0], false)); }
+inline V string_eq(const Args& a) {
+  arity(a, 2, 2);
+  return boolean(show(a[0], false) == show(a[1], false));
+}
+inline V subseq(const Args& a) {
+  arity(a, 2, 3);
+  bool s = is(a[0], T::Str);
+  Args l = s ? Args() : items(a[0]);
+  long long n = s ? (long long)a[0].p->s.size() : (long long)l.size(), i = integer(a[1]),
+            j = a.size() > 2 && a[2].p ? integer(a[2]) : n;
+  if (i < 0 || j < i || j > n) die("subseq: bounds " + std::to_string(i) + " " + std::to_string(j) + " of " + std::to_string(n));
+  if (s) return str(a[0].p->s.substr(i, j - i));
+  return list_of(Args(l.begin() + i, l.begin() + j));
+}
+inline V make_array(const Args& a) {
+  arity(a, 1, 3);
+  long long n = integer(a[0]);
+  if (n < 0 || n > (1 << 26)) die("make-array: bad size");
+  V init;
+  if (a.size() > 1) {
+    if (a.size() != 3 || !is(a[1], T::Sym) || a[1].p->s != ":INITIAL-ELEMENT") die("make-array: only :initial-element is supported");
+    init = a[2];
+  }
+  V v = make(T::Vec);
+  v.p->vec.assign((unsigned long)n, init);
+  return v;
+}
+inline V& element(const V& v, const V& i) {
+  if (!is(v, T::Vec)) die("aref: not an array");
+  long long k = integer(i);
+  if (k < 0 || k >= (long long)v.p->vec.size()) die("aref: index " + std::to_string(k) + " is out of range");
+  return v.p->vec[k];
+}
+inline V aref(const Args& a) { arity(a, 2, 2); return element(a[0], a[1]); }
+
 inline std::string key(const V& v) { return std::to_string(v.p ? (int)v.p->t : -1) + show(v, true); }
 inline V make_hash_table(const Args&) { return make(T::Table); }
 inline Obj& table(const V& v) { if (!is(v, T::Table)) die("not a hash table"); return *v.p; }
@@ -344,12 +429,18 @@ inline V format(const Args& a) {
   unsigned long next = 2;
   for (unsigned long i = 0; i < f.size(); ++i) {
     if (f[i] != '~') { s += f[i]; continue; }
-    char c = ++i < f.size() ? f[i] : 0;
+    unsigned long width = 0;
+    for (++i; i < f.size() && f[i] >= '0' && f[i] <= '9' && width < 10000; ++i) width = width * 10 + (f[i] - '0');
+    char c = i < f.size() ? f[i] : 0;
+    auto pad = [&](const std::string& x, bool left) {
+      std::string fill(x.size() < width ? width - x.size() : 0, ' ');
+      s += left ? fill + x : x + fill;
+    };
     if (c == '%') s += '\n';
     else if (c == '~') s += '~';
-    else if (c == 'a' || c == 'A') s += show(arg(a, next++), false);
-    else if (c == 's' || c == 'S') s += show(arg(a, next++), true);
-    else if (c == 'd' || c == 'D') s += show(arg(a, next++), false);
+    else if (c == 'a' || c == 'A') pad(show(arg(a, next++), false), false);
+    else if (c == 's' || c == 'S') pad(show(arg(a, next++), true), false);
+    else if (c == 'd' || c == 'D') pad(show(arg(a, next++), false), true);
     else die(std::string("format: unsupported directive ~") + c);
   }
   if (!a[0].p) return str(s);

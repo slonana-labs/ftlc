@@ -47,9 +47,10 @@ of stopping.
 casts, `Print`. No `asm`, exceptions, `lock`, `` ` `` or chained comparisons. Arithmetic on narrow types follows
 C++, not HolyC's 64-bit rule. There is no TempleOS library.
 
-**Common Lisp.** `defun`, `defvar`, `lambda` closures, `let`, `setf`, `if`, `cond`, `dotimes`, `dolist`, simple
+**Common Lisp.** `defun` with `&optional` and `&rest`, `defvar`, closures, `let`, `setf`, `if`, `cond`, `case`,
+`do`, `dotimes`, `dolist`, arrays (`make-array`, `aref`), single floats, simple
 `loop`, lists, hash tables, `format` with `~a ~s ~d ~%`. No macros, packages, CLOS, conditions, multiple
-values, keyword or `&optional` arguments. Integers are 64-bit (literals up to 18 digits) and stop with an error on
+values, characters or keyword arguments (only `:initial-value` and `:initial-element`). Integers are 64-bit (literals up to 18 digits) and stop with an error on
 overflow; there are no
 bignums or ratios. Memory is reference counted: a cycle leaks, and a very long list can overflow the stack
 when freed.
@@ -273,6 +274,97 @@ a=3 b=1
 (4 16 36 64 100)
 from C++: 370
 ```
+
+### Three languages in one program
+
+`three_d.d`:
+
+```d
+long[] primesBelow(long n) {
+    long[] found;
+    foreach (i; 2 .. n) {
+        bool prime = true;
+        foreach (p; found) if (i % p == 0) { prime = false; break; }
+        if (prime) found ~= i;
+    }
+    return found;
+}
+```
+
+`three_hc.hc`:
+
+```c
+I64 SumOfSquares(I64 *xs, I64 n)
+{
+  I64 i, sum = 0;
+  for (i = 0; i < n; i++)
+    sum += xs[i] * xs[i];
+  return sum;
+}
+```
+
+`three_lisp.lisp`:
+
+```lisp
+(defun describe-sum (primes sum)
+  (format t "primes ~a~%sum of squares ~a, ~a~%" primes sum (if (evenp sum) "even" "odd")))
+```
+
+`three.cpp`:
+
+```cpp
+// D finds the primes, HolyC adds their squares, Lisp reports. C++ converts between them.
+__import("three_d.d");
+__import("three_hc.hc");
+__import("three_lisp.lisp");
+
+int main() {
+    auto primes = primesBelow(30);                              // D returns a slice
+    long long sum = SumOfSquares(primes.begin(), primes.length());   // HolyC reads it in place
+    __cl::V list;                                               // a Lisp list, built backwards
+    for (auto i = primes.length(); i-- > 0;) list = __cl::cons(__cl::num(primes[i]), list);
+    f_describe_2dsum({list, __cl::num(sum)});
+}
+```
+
+Output:
+
+```text
+primes (2 3 5 7 11 13 17 19 23 29)
+sum of squares 2397, odd
+```
+
+### All of D
+
+The D plugin is a subset. For the whole language, build with `ldc2` instead. **This does not use ftlc:** ftlc
+links only what it compiles, so it cannot take `ldc2`'s objects. Compile the C++ with `g++` and let `ldc2` link.
+
+```d
+// m.d
+import std.algorithm, std.range, std.stdio;
+extern(C++) long sum_squares(long n) { return iota(1, n + 1).map!(x => x * x).sum; }
+```
+
+```cpp
+// app.cpp
+#include <cstdio>
+long sum_squares(long n);                       // extern(C++) in m.d
+extern "C" int rt_init(); extern "C" int rt_term();   // start and stop the D runtime
+int main() {
+    rt_init();
+    std::printf("%ld\n", sum_squares(10));      // 385
+    std::fflush(stdout);
+    rt_term();
+}
+```
+
+```sh
+ldc2 -c -O2 m.d -of=m.o
+g++ -std=c++20 -O2 -c app.cpp -o app.o
+ldc2 app.o m.o -of=app -L-lstdc++ && ./app
+```
+
+`ldc2 -HC -HCf=m.h m.d` writes the C++ declarations for you.
 
 ### When something is not supported
 
