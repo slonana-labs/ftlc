@@ -552,8 +552,7 @@ template <class V, class I, class C> void __ftl_heap_up(I base, long at, V&& v, 
   base[at] = static_cast<V&&>(v);
 }
 #ifdef __FTL_STRICT_STD
-// libstdc++'s __adjust_heap: walk the hole to a leaf along the larger children, then push the value back up, so
-// equal elements end up where GCC leaves them
+// libstdc++'s __adjust_heap, step for step, so equal elements end up where GCC leaves them
 template <class V, class I, class C> void __ftl_heap_down(I base, long at, long n, V&& v, C& cmp) {
   long top = at, kid = at;
   while (kid < (n - 1) / 2) {

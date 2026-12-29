@@ -1808,8 +1808,7 @@ bool Parser::build_fn_dispatchers() {
                 if (Type* rt = info.fty->base;
                     rt->is_class() && !is_rt_scalar(rt) && !(c->ty->is_class() && c->ty->sd == rt->sd))
                     {
-                        // Resolve a scalar result's conversion once: resolving it again in a later rebuild of this
-                        // dispatcher can pick the copy constructor, which recurses (optional<bool> from bool).
+                        // resolve a scalar result's conversion once: a later rebuild can pick the copy constructor and recurse
                         Func* known = nullptr;
                         for (auto& [from_ty, ctor] : fp_result_ctors_)
                             if (from_ty == c->ty && ctor->cls->sd == rt->sd) known = ctor;

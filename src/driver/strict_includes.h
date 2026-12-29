@@ -1,6 +1,5 @@
 #pragma once
-// -fstrict-std: the core library needs no #include in FTLC, but GCC rejects such a file. These are the standard
-// headers after which g++ 13 -std=c++20 accepts each name (measured, one compile per name and header).
+// -fstrict-std: the headers after which g++ 13 -std=c++20 accepts each name, one compile per pair
 namespace {
 struct CoreName { StringView name; bool global; InitList<StringView> from; };
 void check_core_includes(StringView src, const TextScan& scan) {
