@@ -260,6 +260,7 @@ constexpr EvexOp evex_table[] = {
     {"vcompresspd", 'S', 2, 1, 0x8A, 0, 1, 8, 0, 0, 0}, {"vcompressps", 'S', 2, 1, 0x8A, 0, 0, 4, 0, 0, 0},
     {"vdivpd", 'R', 1, 1, 0x5E, 0, 1, 0, 8, 0, 1}, {"vdivps", 'R', 1, 0, 0x5E, 0, 0, 0, 4, 0, 1},
     {"vexpandpd", '2', 2, 1, 0x88, 0, 1, 8, 0, 0, 0}, {"vexpandps", '2', 2, 1, 0x88, 0, 0, 4, 0, 0, 0},
+    {"vextracti32x4", 'X', 3, 1, 0x39, 0, 0, 16, 0, 0, 0}, {"vextracti64x2", 'X', 3, 1, 0x39, 0, 1, 16, 0, 0, 0},
     {"vfmadd132pd", 'R', 2, 1, 0x98, 0, 1, 0, 8, 0, 2}, {"vfmadd132ps", 'R', 2, 1, 0x98, 0, 0, 0, 4, 0, 1},
     {"vfmadd213pd", 'R', 2, 1, 0xA8, 0, 1, 0, 8, 0, 2}, {"vfmadd213ps", 'R', 2, 1, 0xA8, 0, 0, 0, 4, 0, 1},
     {"vfmadd231pd", 'R', 2, 1, 0xB8, 0, 1, 0, 8, 0, 2}, {"vfmadd231ps", 'R', 2, 1, 0xB8, 0, 0, 0, 4, 0, 1},
@@ -324,6 +325,7 @@ constexpr EvexOp evex_table[] = {
     {"vpermi2b", 'R', 2, 1, 0x75, 0, 0, 0, 0, 0, 0}, {"vpermi2d", 'R', 2, 1, 0x76, 0, 0, 0, 4, 0, 0},
     {"vpermi2pd", 'R', 2, 1, 0x77, 0, 1, 0, 8, 0, 0}, {"vpermi2ps", 'R', 2, 1, 0x77, 0, 0, 0, 4, 0, 0},
     {"vpermi2q", 'R', 2, 1, 0x76, 0, 1, 0, 8, 0, 0}, {"vpermi2w", 'R', 2, 1, 0x75, 0, 1, 0, 0, 0, 0},
+    {"vpermq", 'J', 3, 1, 0x00, 0, 1, 0, 8, 0, 2}, {"vpermq", 'R', 2, 1, 0x36, 0, 1, 0, 8, 0, 0},
     {"vpermt2b", 'R', 2, 1, 0x7D, 0, 0, 0, 0, 0, 0}, {"vpermt2d", 'R', 2, 1, 0x7E, 0, 0, 0, 4, 0, 0},
     {"vpermt2pd", 'R', 2, 1, 0x7F, 0, 1, 0, 8, 0, 0}, {"vpermt2ps", 'R', 2, 1, 0x7F, 0, 0, 0, 4, 0, 0},
     {"vpermt2q", 'R', 2, 1, 0x7E, 0, 1, 0, 8, 0, 0}, {"vpermt2w", 'R', 2, 1, 0x7D, 0, 1, 0, 0, 0, 0},
@@ -851,7 +853,7 @@ struct Assembler {
         const EvexOp* e = nullptr;
         auto same = std::ranges::equal_range(evex_table, name, {}, &EvexOp::name);
         for (const EvexOp& t : same) {
-            if ((t.form == 'I' || t.form == 'H' || t.form == 'J') != has_imm) continue;
+            if ((t.form == 'I' || t.form == 'H' || t.form == 'J' || t.form == 'X') != has_imm) continue;
             bool store = dm && dm->kind == 'm';
             if (!e || (t.form == 'S' && store) || (e->form == 'S' && t.form == '2' && !store)) e = &t;
         }
@@ -860,14 +862,15 @@ struct Assembler {
         if (!e) return bad();
         bool vx = !ev && e->vex && !(e->form == 'H' && ops.size() == 3 && ops[1].kind == 'm');
         bool kd = e->k && !vx;
-        usize want = e->form == 'I' ? 4 : e->form == 'R' || e->form == 'H' || e->form == 'J' ? 3 : 2;
+        bool part = e->form == 'X';  // extract: a 128-bit part of ops[1] goes to the last operand
+        usize want = e->form == 'I' ? 4 : e->form == 'R' || e->form == 'H' || e->form == 'J' || part ? 3 : 2;
         if (ops.size() != want) return bad();
         usize f = has_imm ? 1 : 0;
         const Operand& dst = ops.back();
-        const Operand& rm = e->form == 'S' ? dst : ops[f];
-        const Operand* src = e->form == 'S' ? &ops[0] : nullptr;
+        const Operand& rm = e->form == 'S' || part ? dst : ops[f];
+        const Operand* src = e->form == 'S' ? &ops[0] : part ? &ops[1] : nullptr;
         const Operand* vv = e->form == 'R' || e->form == 'I' ? &ops[f + 1] : nullptr;
-        int cls = dst.vec() ? dst.cls : src ? src->cls : vv ? vv->cls : rm.cls;
+        int cls = part ? ops[1].cls : dst.vec() ? dst.cls : src ? src->cls : vv ? vv->cls : rm.cls;
         if (cls != 16 && cls != 32 && cls != 64) return bad();
         auto vreg = [&](const Operand& o) { return o.vec() && o.cls == cls; };
         for (usize i = 0; i < ops.size(); ++i) {
@@ -879,7 +882,9 @@ struct Assembler {
         if (has_imm
             && (ops[0].mask || ops[0].zero || ops[0].bcst || !ops[0].sym.empty() || ops[0].imm < 0 || ops[0].imm > 255))
             return bad();
-        if (kd ? !(dst.kind == 'r' && dst.cls == 9) : !(vreg(dst) || (e->form == 'S' && dst.kind == 'm'))) return bad();
+        bool dst_ok = part ? dst.kind == 'm' || (dst.vec() && dst.cls == 16)
+                           : vreg(dst) || (e->form == 'S' && dst.kind == 'm');
+        if (kd ? !(dst.kind == 'r' && dst.cls == 9) : !dst_ok) return bad();
         if (src && !vreg(*src)) return bad();
         if (vv && !vreg(*vv)) return bad();
         if (rm.kind == 'm') {
