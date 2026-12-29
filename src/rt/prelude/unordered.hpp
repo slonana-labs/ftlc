@@ -80,7 +80,7 @@ struct hash<T> {
 //@section unordered_map unordered_set
 
 __attribute__((noinline)) inline void* __ftl_buckets(unsigned long cnt, void (*undo)(void*), void* arg) {
-  void* p = malloc(cnt * sizeof(void*));
+  void* p = cnt > ~0UL / sizeof(void*) ? nullptr : malloc(cnt * sizeof(void*));
   if (!p) {
     if (undo) undo(arg);
     throw bad_alloc();
@@ -172,7 +172,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
       p = fast[c];
     } else {
       const unsigned long* q = __ftl_gprimes;
-      while (*q < c) q++;
+      const unsigned long* end = __ftl_gprimes + sizeof(__ftl_gprimes) / sizeof(*__ftl_gprimes);
+      while (q != end && *q < c) q++;
+      if (q == end) throw bad_alloc();
       p = *q;
     }
     go.resize = (unsigned long)(p * __gmlf());
@@ -241,8 +243,9 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
   void __gcopied(const __ftl_otable& o) {  // a copy keeps the source's order and bucket count
     go.append = false;
     if (go.nb != o.go.nb) {
+      void** fresh = o.go.nb == 1 ? nullptr : (void**)__ftl_buckets(o.go.nb, nullptr, nullptr);
       if (go.nb != 1) ::free(go.first);
-      go.first = o.go.nb == 1 ? nullptr : (void**)__ftl_buckets(o.go.nb, nullptr, nullptr);
+      go.first = fresh;
       go.nb = o.go.nb;
     }
     go.resize = o.go.resize;
@@ -346,6 +349,7 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
   }
   void reserve(unsigned long cnt) {
 #ifdef __FTL_STRICT_STD
+    this->__cap(cnt, this->ls);
     this->__grequest((unsigned long)(cnt / this->__gmlf()));
 #endif
     __cap(cnt, ls);
@@ -444,13 +448,15 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
     attach(nd, c, f, hint);
   }
   void attach(Node* nd, unsigned long c, Node* f, Node* hint) {
+#ifdef __FTL_STRICT_STD
+    if (!go.append) __gneed();  // before hint->next is read: a rehash reorders the list
+#endif
     if constexpr (cache) nd->code = c;
     if constexpr (M) {
       if (f) return linkBefore(nd, c, hint ? hint->next : f, hint != nullptr);
     }
 #ifdef __FTL_STRICT_STD
     if (!go.append) {
-      __gneed();
       void** sb = __gb();
       unsigned long k = __gi(nd, go.nb);
       __gput(nd, sb[k] ? (Node*)sb[k] : head);
@@ -471,7 +477,6 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
   void linkBefore(Node* nd, unsigned long c, Node* f, bool same) {
 #ifdef __FTL_STRICT_STD
     if (!go.append) {
-      __gneed();
       void** sb = __gb();
       if (unsigned long k = __gi(nd, go.nb); sb[k] == f) sb[k] = nd;
     }
@@ -656,6 +661,7 @@ struct __ftl_otable : __ftl_value_maker<__ftl_otable<K, V, H, E, M, IB>, __ftl_c
   Node* localNext(Node* p, unsigned long i) const { return skip(p->bn, i); }
   void rehash_req(unsigned long cnt) {
 #ifdef __FTL_STRICT_STD
+    __cap(cnt, 0);
     __grequest(cnt);
 #endif
     if (nb == 2 && cnt <= tiny && n <= tiny && !ls) return;
@@ -1189,6 +1195,7 @@ template <class K, class V, class H, class E, bool M, class A> struct __ftl_aota
   }
   void reserve(unsigned long cnt) {
 #ifdef __FTL_STRICT_STD
+    this->__cap(cnt, this->ls);
     this->__grequest((unsigned long)(cnt / this->__gmlf()));
 #endif
     this->__cap(cnt, this->ls);
@@ -1200,6 +1207,7 @@ template <class K, class V, class H, class E, bool M, class A> struct __ftl_aota
   }
   void rehash_req(unsigned long cnt) {
 #ifdef __FTL_STRICT_STD
+    __cap(cnt, 0);
     __grequest(cnt);
 #endif
     if (this->nb == 2 && cnt <= this->tiny && !this->n && !this->ls) return;
