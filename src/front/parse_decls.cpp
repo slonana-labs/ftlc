@@ -4565,7 +4565,8 @@ void Parser::using_directive() {
         for (u32 n = cur_ns_;; n = nss_[n].parent) {
             bool known = false;
             for (usize i = 0; i < nss_[n].usings.size() && !known; ++i)
-                known = nss_[n].usings[i] == target && nss_[n].using_pos[i] <= at && using_visible(nss_[n].using_pos[i]);
+                // only a directive every file sees makes this one redundant: another file may include just this header
+                known = nss_[n].usings[i] == target && (nss_[n].using_pos[i] == 0 || nss_[n].using_pos[i] == at);
             if (!known) {
                 nss_[n].usings.push_back(target);
                 nss_[n].using_pos.push_back(at);
