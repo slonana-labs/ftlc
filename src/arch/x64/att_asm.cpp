@@ -305,6 +305,8 @@ constexpr EvexOp evex_table[] = {
     {"vpandd", 'R', 1, 1, 0xDB, 0, 0, 0, 4, 0, 0}, {"vpandnd", 'R', 1, 1, 0xDF, 0, 0, 0, 4, 0, 0},
     {"vpandnq", 'R', 1, 1, 0xDF, 0, 1, 0, 8, 0, 0}, {"vpandq", 'R', 1, 1, 0xDB, 0, 1, 0, 8, 0, 0},
     {"vpavgb", 'R', 1, 1, 0xE0, 0, 0, 0, 0, 0, 1}, {"vpavgw", 'R', 1, 1, 0xE3, 0, 0, 0, 0, 0, 1},
+    {"vpblendmd", 'R', 2, 1, 0x64, 0, 0, 0, 4, 0, 0}, {"vpblendmq", 'R', 2, 1, 0x64, 0, 1, 0, 8, 0, 0},
+    {"vpbroadcastd", 'B', 2, 1, 0x58, 0, 0, 4, 0, 0, 1}, {"vpbroadcastq", 'B', 2, 1, 0x59, 0, 1, 8, 0, 0, 1},
     {"vpcmpb", 'I', 3, 1, 0x3F, 0, 0, 0, 0, 1, 0}, {"vpcmpd", 'I', 3, 1, 0x1F, 0, 0, 0, 4, 1, 0},
     {"vpcmpeqb", 'R', 1, 1, 0x74, 0, 0, 0, 0, 1, 1}, {"vpcmpeqd", 'R', 1, 1, 0x76, 0, 0, 0, 4, 1, 1},
     {"vpcmpeqq", 'R', 2, 1, 0x29, 0, 1, 0, 8, 1, 1}, {"vpcmpeqw", 'R', 1, 1, 0x75, 0, 0, 0, 0, 1, 1},
@@ -356,40 +358,41 @@ constexpr EvexOp evex_table[] = {
     {"vpshrdd", 'I', 3, 1, 0x73, 0, 0, 0, 4, 0, 0}, {"vpshrdq", 'I', 3, 1, 0x73, 0, 1, 0, 8, 0, 0},
     {"vpshrdvd", 'R', 2, 1, 0x73, 0, 0, 0, 4, 0, 0}, {"vpshrdvq", 'R', 2, 1, 0x73, 0, 1, 0, 8, 0, 0},
     {"vpshrdvw", 'R', 2, 1, 0x72, 0, 1, 0, 0, 0, 0}, {"vpshrdw", 'I', 3, 1, 0x72, 0, 1, 0, 0, 0, 0},
-    {"vpshufb", 'R', 2, 1, 0x00, 0, 0, 0, 0, 0, 1}, {"vpslld", 'H', 1, 1, 0x72, 6, 0, 0, 4, 0, 1},
-    {"vpslld", 'R', 1, 1, 0xF2, 0, 0, 16, 0, 0, 1}, {"vpsllq", 'H', 1, 1, 0x73, 6, 1, 0, 8, 0, 1},
-    {"vpsllq", 'R', 1, 1, 0xF3, 0, 1, 16, 0, 0, 1}, {"vpsllvd", 'R', 2, 1, 0x47, 0, 0, 0, 4, 0, 1},
-    {"vpsllvq", 'R', 2, 1, 0x47, 0, 1, 0, 8, 0, 2}, {"vpsllvw", 'R', 2, 1, 0x12, 0, 1, 0, 0, 0, 0},
-    {"vpsllw", 'H', 1, 1, 0x71, 6, 0, 0, 0, 0, 1}, {"vpsllw", 'R', 1, 1, 0xF1, 0, 0, 16, 0, 0, 1},
-    {"vpsrad", 'H', 1, 1, 0x72, 4, 0, 0, 4, 0, 1}, {"vpsrad", 'R', 1, 1, 0xE2, 0, 0, 16, 0, 0, 1},
-    {"vpsraq", 'H', 1, 1, 0x72, 4, 1, 0, 8, 0, 0}, {"vpsraq", 'R', 1, 1, 0xE2, 0, 1, 16, 0, 0, 0},
-    {"vpsravd", 'R', 2, 1, 0x46, 0, 0, 0, 4, 0, 1}, {"vpsravq", 'R', 2, 1, 0x46, 0, 1, 0, 8, 0, 0},
-    {"vpsravw", 'R', 2, 1, 0x11, 0, 1, 0, 0, 0, 0}, {"vpsraw", 'H', 1, 1, 0x71, 4, 0, 0, 0, 0, 1},
-    {"vpsraw", 'R', 1, 1, 0xE1, 0, 0, 16, 0, 0, 1}, {"vpsrld", 'H', 1, 1, 0x72, 2, 0, 0, 4, 0, 1},
-    {"vpsrld", 'R', 1, 1, 0xD2, 0, 0, 16, 0, 0, 1}, {"vpsrlq", 'H', 1, 1, 0x73, 2, 1, 0, 8, 0, 1},
-    {"vpsrlq", 'R', 1, 1, 0xD3, 0, 1, 16, 0, 0, 1}, {"vpsrlvd", 'R', 2, 1, 0x45, 0, 0, 0, 4, 0, 1},
-    {"vpsrlvq", 'R', 2, 1, 0x45, 0, 1, 0, 8, 0, 2}, {"vpsrlvw", 'R', 2, 1, 0x10, 0, 1, 0, 0, 0, 0},
-    {"vpsrlw", 'H', 1, 1, 0x71, 2, 0, 0, 0, 0, 1}, {"vpsrlw", 'R', 1, 1, 0xD1, 0, 0, 16, 0, 0, 1},
-    {"vpsubb", 'R', 1, 1, 0xF8, 0, 0, 0, 0, 0, 1}, {"vpsubd", 'R', 1, 1, 0xFA, 0, 0, 0, 4, 0, 1},
-    {"vpsubq", 'R', 1, 1, 0xFB, 0, 1, 0, 8, 0, 1}, {"vpsubsb", 'R', 1, 1, 0xE8, 0, 0, 0, 0, 0, 1},
-    {"vpsubsw", 'R', 1, 1, 0xE9, 0, 0, 0, 0, 0, 1}, {"vpsubusb", 'R', 1, 1, 0xD8, 0, 0, 0, 0, 0, 1},
-    {"vpsubusw", 'R', 1, 1, 0xD9, 0, 0, 0, 0, 0, 1}, {"vpsubw", 'R', 1, 1, 0xF9, 0, 0, 0, 0, 0, 1},
-    {"vpternlogd", 'I', 3, 1, 0x25, 0, 0, 0, 4, 0, 0}, {"vpternlogq", 'I', 3, 1, 0x25, 0, 1, 0, 8, 0, 0},
-    {"vptestmb", 'R', 2, 1, 0x26, 0, 0, 0, 0, 1, 0}, {"vptestmd", 'R', 2, 1, 0x27, 0, 0, 0, 4, 1, 0},
-    {"vptestmq", 'R', 2, 1, 0x27, 0, 1, 0, 8, 1, 0}, {"vptestmw", 'R', 2, 1, 0x26, 0, 1, 0, 0, 1, 0},
-    {"vptestnmb", 'R', 2, 2, 0x26, 0, 0, 0, 0, 1, 0}, {"vptestnmd", 'R', 2, 2, 0x27, 0, 0, 0, 4, 1, 0},
-    {"vptestnmq", 'R', 2, 2, 0x27, 0, 1, 0, 8, 1, 0}, {"vptestnmw", 'R', 2, 2, 0x26, 0, 1, 0, 0, 1, 0},
-    {"vpunpckhbw", 'R', 1, 1, 0x68, 0, 0, 0, 0, 0, 1}, {"vpunpckhdq", 'R', 1, 1, 0x6A, 0, 0, 0, 4, 0, 1},
-    {"vpunpckhqdq", 'R', 1, 1, 0x6D, 0, 1, 0, 8, 0, 1}, {"vpunpckhwd", 'R', 1, 1, 0x69, 0, 0, 0, 0, 0, 1},
-    {"vpunpcklbw", 'R', 1, 1, 0x60, 0, 0, 0, 0, 0, 1}, {"vpunpckldq", 'R', 1, 1, 0x62, 0, 0, 0, 4, 0, 1},
-    {"vpunpcklqdq", 'R', 1, 1, 0x6C, 0, 1, 0, 8, 0, 1}, {"vpunpcklwd", 'R', 1, 1, 0x61, 0, 0, 0, 0, 0, 1},
-    {"vpxord", 'R', 1, 1, 0xEF, 0, 0, 0, 4, 0, 0}, {"vpxorq", 'R', 1, 1, 0xEF, 0, 1, 0, 8, 0, 0},
-    {"vshufpd", 'I', 1, 1, 0xC6, 0, 1, 0, 8, 0, 1}, {"vshufps", 'I', 1, 0, 0xC6, 0, 0, 0, 4, 0, 1},
-    {"vsqrtpd", '2', 1, 1, 0x51, 0, 1, 0, 8, 0, 1}, {"vsqrtps", '2', 1, 0, 0x51, 0, 0, 0, 4, 0, 1},
-    {"vsubpd", 'R', 1, 1, 0x5C, 0, 1, 0, 8, 0, 1}, {"vsubps", 'R', 1, 0, 0x5C, 0, 0, 0, 4, 0, 1},
-    {"vunpckhpd", 'R', 1, 1, 0x15, 0, 1, 0, 8, 0, 1}, {"vunpckhps", 'R', 1, 0, 0x15, 0, 0, 0, 4, 0, 1},
-    {"vunpcklpd", 'R', 1, 1, 0x14, 0, 1, 0, 8, 0, 1}, {"vunpcklps", 'R', 1, 0, 0x14, 0, 0, 0, 4, 0, 1},
-    {"vxorpd", 'R', 1, 1, 0x57, 0, 1, 0, 8, 0, 1}, {"vxorps", 'R', 1, 0, 0x57, 0, 0, 0, 4, 0, 1},
+    {"vpshufb", 'R', 2, 1, 0x00, 0, 0, 0, 0, 0, 1}, {"vpshufd", 'J', 1, 1, 0x70, 0, 0, 0, 4, 0, 1},
+    {"vpslld", 'H', 1, 1, 0x72, 6, 0, 0, 4, 0, 1}, {"vpslld", 'R', 1, 1, 0xF2, 0, 0, 16, 0, 0, 1},
+    {"vpsllq", 'H', 1, 1, 0x73, 6, 1, 0, 8, 0, 1}, {"vpsllq", 'R', 1, 1, 0xF3, 0, 1, 16, 0, 0, 1},
+    {"vpsllvd", 'R', 2, 1, 0x47, 0, 0, 0, 4, 0, 1}, {"vpsllvq", 'R', 2, 1, 0x47, 0, 1, 0, 8, 0, 2},
+    {"vpsllvw", 'R', 2, 1, 0x12, 0, 1, 0, 0, 0, 0}, {"vpsllw", 'H', 1, 1, 0x71, 6, 0, 0, 0, 0, 1},
+    {"vpsllw", 'R', 1, 1, 0xF1, 0, 0, 16, 0, 0, 1}, {"vpsrad", 'H', 1, 1, 0x72, 4, 0, 0, 4, 0, 1},
+    {"vpsrad", 'R', 1, 1, 0xE2, 0, 0, 16, 0, 0, 1}, {"vpsraq", 'H', 1, 1, 0x72, 4, 1, 0, 8, 0, 0},
+    {"vpsraq", 'R', 1, 1, 0xE2, 0, 1, 16, 0, 0, 0}, {"vpsravd", 'R', 2, 1, 0x46, 0, 0, 0, 4, 0, 1},
+    {"vpsravq", 'R', 2, 1, 0x46, 0, 1, 0, 8, 0, 0}, {"vpsravw", 'R', 2, 1, 0x11, 0, 1, 0, 0, 0, 0},
+    {"vpsraw", 'H', 1, 1, 0x71, 4, 0, 0, 0, 0, 1}, {"vpsraw", 'R', 1, 1, 0xE1, 0, 0, 16, 0, 0, 1},
+    {"vpsrld", 'H', 1, 1, 0x72, 2, 0, 0, 4, 0, 1}, {"vpsrld", 'R', 1, 1, 0xD2, 0, 0, 16, 0, 0, 1},
+    {"vpsrlq", 'H', 1, 1, 0x73, 2, 1, 0, 8, 0, 1}, {"vpsrlq", 'R', 1, 1, 0xD3, 0, 1, 16, 0, 0, 1},
+    {"vpsrlvd", 'R', 2, 1, 0x45, 0, 0, 0, 4, 0, 1}, {"vpsrlvq", 'R', 2, 1, 0x45, 0, 1, 0, 8, 0, 2},
+    {"vpsrlvw", 'R', 2, 1, 0x10, 0, 1, 0, 0, 0, 0}, {"vpsrlw", 'H', 1, 1, 0x71, 2, 0, 0, 0, 0, 1},
+    {"vpsrlw", 'R', 1, 1, 0xD1, 0, 0, 16, 0, 0, 1}, {"vpsubb", 'R', 1, 1, 0xF8, 0, 0, 0, 0, 0, 1},
+    {"vpsubd", 'R', 1, 1, 0xFA, 0, 0, 0, 4, 0, 1}, {"vpsubq", 'R', 1, 1, 0xFB, 0, 1, 0, 8, 0, 1},
+    {"vpsubsb", 'R', 1, 1, 0xE8, 0, 0, 0, 0, 0, 1}, {"vpsubsw", 'R', 1, 1, 0xE9, 0, 0, 0, 0, 0, 1},
+    {"vpsubusb", 'R', 1, 1, 0xD8, 0, 0, 0, 0, 0, 1}, {"vpsubusw", 'R', 1, 1, 0xD9, 0, 0, 0, 0, 0, 1},
+    {"vpsubw", 'R', 1, 1, 0xF9, 0, 0, 0, 0, 0, 1}, {"vpternlogd", 'I', 3, 1, 0x25, 0, 0, 0, 4, 0, 0},
+    {"vpternlogq", 'I', 3, 1, 0x25, 0, 1, 0, 8, 0, 0}, {"vptestmb", 'R', 2, 1, 0x26, 0, 0, 0, 0, 1, 0},
+    {"vptestmd", 'R', 2, 1, 0x27, 0, 0, 0, 4, 1, 0}, {"vptestmq", 'R', 2, 1, 0x27, 0, 1, 0, 8, 1, 0},
+    {"vptestmw", 'R', 2, 1, 0x26, 0, 1, 0, 0, 1, 0}, {"vptestnmb", 'R', 2, 2, 0x26, 0, 0, 0, 0, 1, 0},
+    {"vptestnmd", 'R', 2, 2, 0x27, 0, 0, 0, 4, 1, 0}, {"vptestnmq", 'R', 2, 2, 0x27, 0, 1, 0, 8, 1, 0},
+    {"vptestnmw", 'R', 2, 2, 0x26, 0, 1, 0, 0, 1, 0}, {"vpunpckhbw", 'R', 1, 1, 0x68, 0, 0, 0, 0, 0, 1},
+    {"vpunpckhdq", 'R', 1, 1, 0x6A, 0, 0, 0, 4, 0, 1}, {"vpunpckhqdq", 'R', 1, 1, 0x6D, 0, 1, 0, 8, 0, 1},
+    {"vpunpckhwd", 'R', 1, 1, 0x69, 0, 0, 0, 0, 0, 1}, {"vpunpcklbw", 'R', 1, 1, 0x60, 0, 0, 0, 0, 0, 1},
+    {"vpunpckldq", 'R', 1, 1, 0x62, 0, 0, 0, 4, 0, 1}, {"vpunpcklqdq", 'R', 1, 1, 0x6C, 0, 1, 0, 8, 0, 1},
+    {"vpunpcklwd", 'R', 1, 1, 0x61, 0, 0, 0, 0, 0, 1}, {"vpxord", 'R', 1, 1, 0xEF, 0, 0, 0, 4, 0, 0},
+    {"vpxorq", 'R', 1, 1, 0xEF, 0, 1, 0, 8, 0, 0}, {"vshufpd", 'I', 1, 1, 0xC6, 0, 1, 0, 8, 0, 1},
+    {"vshufps", 'I', 1, 0, 0xC6, 0, 0, 0, 4, 0, 1}, {"vsqrtpd", '2', 1, 1, 0x51, 0, 1, 0, 8, 0, 1},
+    {"vsqrtps", '2', 1, 0, 0x51, 0, 0, 0, 4, 0, 1}, {"vsubpd", 'R', 1, 1, 0x5C, 0, 1, 0, 8, 0, 1},
+    {"vsubps", 'R', 1, 0, 0x5C, 0, 0, 0, 4, 0, 1}, {"vunpckhpd", 'R', 1, 1, 0x15, 0, 1, 0, 8, 0, 1},
+    {"vunpckhps", 'R', 1, 0, 0x15, 0, 0, 0, 4, 0, 1}, {"vunpcklpd", 'R', 1, 1, 0x14, 0, 1, 0, 8, 0, 1},
+    {"vunpcklps", 'R', 1, 0, 0x14, 0, 0, 0, 4, 0, 1}, {"vxorpd", 'R', 1, 1, 0x57, 0, 1, 0, 8, 0, 1},
+    {"vxorps", 'R', 1, 0, 0x57, 0, 0, 0, 4, 0, 1},
 };
 static_assert(std::ranges::is_sorted(evex_table, {}, &EvexOp::name));
 struct VecShift { StringView name; u8 opcode, ext; };
@@ -848,7 +851,7 @@ struct Assembler {
         const EvexOp* e = nullptr;
         auto same = std::ranges::equal_range(evex_table, name, {}, &EvexOp::name);
         for (const EvexOp& t : same) {
-            if ((t.form == 'I' || t.form == 'H') != has_imm) continue;
+            if ((t.form == 'I' || t.form == 'H' || t.form == 'J') != has_imm) continue;
             bool store = dm && dm->kind == 'm';
             if (!e || (t.form == 'S' && store) || (e->form == 'S' && t.form == '2' && !store)) e = &t;
         }
@@ -857,7 +860,7 @@ struct Assembler {
         if (!e) return bad();
         bool vx = !ev && e->vex && !(e->form == 'H' && ops.size() == 3 && ops[1].kind == 'm');
         bool kd = e->k && !vx;
-        usize want = e->form == 'I' ? 4 : e->form == 'R' || e->form == 'H' ? 3 : 2;
+        usize want = e->form == 'I' ? 4 : e->form == 'R' || e->form == 'H' || e->form == 'J' ? 3 : 2;
         if (ops.size() != want) return bad();
         usize f = has_imm ? 1 : 0;
         const Operand& dst = ops.back();
@@ -881,7 +884,7 @@ struct Assembler {
         if (vv && !vreg(*vv)) return bad();
         if (rm.kind == 'm') {
             if (rm.bcst && (!e->bc || rm.bcst * e->bc != cls)) return bad();
-        } else if (e->tuple == 16 ? !(rm.vec() && rm.cls == 16) : !vreg(rm)) {
+        } else if (e->tuple == 16 || e->form == 'B' ? !(rm.vec() && rm.cls == 16) : !vreg(rm)) {  // B: scalar broadcast
             return bad();
         } else if (rm.bcst) {
             return bad();
