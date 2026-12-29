@@ -5367,6 +5367,7 @@ void Parser::file_scope_asm() {
         return asm_data_width(d) || d == ".zero" || d == ".space" || d == ".skip" || d == ".ascii" || d == ".asciz"
             || d == ".string" || d == ".incbin" || d == ".fill" || d == ".comm" || d == ".lcomm" || d == ".double" || d == ".float";
     };
+    bool text_object = false;
     auto set_section = [&](Sec s) {
         flush();
         prev = sec, sec = s, unset_as = Unset, tls = false;
@@ -5435,6 +5436,7 @@ void Parser::file_scope_asm() {
                 }
                 return false;
             };
+            text_object = false;
             set_section(sn.starts_with(".note") || sn.starts_with(".comment") || sn.starts_with(".debug") || sn.starts_with(".eh_frame")
                                 || (sn.starts_with(".gnu") && !sn.starts_with(".gnu.linkonce"))
                                 || (sn == ".discard" && !defines_label(all.substr(0, all.find(".popsection"))))
@@ -5448,6 +5450,16 @@ void Parser::file_scope_asm() {
             if (dir == ".popsection" && !pushed.empty()) pushed.pop_back();
             set_section(to);
             continue;
+        }
+        // a global typed @object inside .text is data that C names (OpenSSL's ecp_nistz256_precomputed)
+        if (dir == ".type" && (sec == Text || sec == Data)) {
+            Vec<StringView> a = asm_split(arg, ',');
+            StringView kind = a.size() > 1 ? trim(a[1]) : StringView();
+            if (sec == Text && kind.ends_with("object") && globals.contains(String(trim(a[0])))) {
+                set_section(Data), text_object = true;
+                continue;
+            }
+            if (text_object && kind.ends_with("function")) set_section(Text), text_object = false;
         }
         if (dir == ".ftl_assembly_file" || dir == ".global" || dir == ".globl" || dir == ".type" || dir == ".size"
             || dir == ".local" || dir == ".symver" || dir.starts_with(".cfi_") || dir == ".file" || dir == ".loc"
