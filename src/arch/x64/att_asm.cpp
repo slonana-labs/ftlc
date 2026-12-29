@@ -979,6 +979,15 @@ struct Assembler {
             return true;
         }
         if (v && evex_insn(name, ops, ev)) return true;
+        // EVEX vmovd/vmovq between xmm16..31 and a general register or memory
+        if (ev && (name == "vmovd" || name == "vmovq") && ops.size() == 2 && !ops[1].mask && !ops[1].zero) {
+            const Operand &src = ops[0], &dst = ops[1];
+            bool q = name == "vmovq";
+            if (dst.vec() && (src.gpr() || src.kind == 'm'))
+                return evex(1, 1, q, 0, 0, 0x6E, dst.reg, src, dst, q ? 8 : 4), true;
+            if (src.vec() && (dst.gpr() || dst.kind == 'm'))
+                return evex(1, 1, q, 0, 0, 0x7E, src.reg, dst, dst, q ? 8 : 4), true;
+        }
         if (ev) return fail("'" + name + "' in its EVEX form is not supported by FTLC yet"), true;
         StringView base = v ? StringView(name).substr(1) : StringView(name);
         usize n = ops.size();
