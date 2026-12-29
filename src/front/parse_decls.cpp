@@ -4300,7 +4300,20 @@ Type* Parser::declarator(Type* base, u32* name, Vec<Var*>* params, bool direct_i
                             deferred_nx_at = at;
                         else
                             defer_nx = false;
-                        if (!defer_nx) evaluated = nx_operand_at(params, packs, ne);
+                        // A candidate's specifier can name its own overload set: a specialization that is
+                        // already evaluating this one counts as potentially throwing, which ends the cycle.
+                        Vec<Type*> types;
+                        if (params)
+                            for (const Var* p : *params) types.push_back(p->ty);
+                        const bool cycle = any_of(nx_open_, [&](const Pair<usize, Vec<Type*>>& o) {
+                            return o.first == at && std::ranges::equal(o.second, types, [&](Type* a, Type* b) { return same_type(a, b); });
+                        });
+                        if (!defer_nx && cycle) ne = false;
+                        else if (!defer_nx) {
+                            nx_open_.push_back({at, types});
+                            evaluated = nx_operand_at(params, packs, ne);
+                            nx_open_.pop_back();
+                        }
                         if (!defer_nx && class_body_depth_ > 0 && !in_runtime())
                             if (u8 why = evaluated ? nx_names_member(at) : 1)
                                 nx_late_at_ = at, nx_late_always_ = !evaluated, nx_late_methods_ = why == 1;

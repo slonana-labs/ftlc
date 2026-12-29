@@ -3697,6 +3697,7 @@ class Parser : TokenCursor, ParseState, SoftState {
     };
     Vec<NxDefer> nx_defer_;
     UnorderedMap<StructDef*, UnorderedMap<u32, Vec<Func*>>> nx_deferred_;
+    Vec<Pair<usize, Vec<Type*>>> nx_open_;  // noexcept operands being evaluated: position and parameter types
     bool nx_operand_at(Vec<Var*>* params, ListRef<u32> packs, bool& ne);
     u8 nx_names_member(usize at);
     bool nx_names_later_member(const LateNx& l, StructDef* sd, const UnorderedMap<u32, usize>* last);
