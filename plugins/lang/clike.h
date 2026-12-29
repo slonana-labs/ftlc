@@ -30,6 +30,11 @@ inline String quoted(StringView raw) {
     return s += '"';
 }
 
+// lookahead of a few tokens past the last one must stay inside the vector
+inline void pad(Toks& t, u32 at) {
+    for (int k = 0; k < 4; ++k) t.push_back({K::End, String(), at});
+}
+
 // d: D's nesting /+ +/ comments, `raw` and r"raw" strings and 1_000 numbers
 inline bool lex(const FileIn& in, Toks& t, bool d) {
     StringView s = in.bytes;
@@ -93,7 +98,19 @@ inline bool lex(const FileIn& in, Toks& t, bool d) {
         i += u32(p.size());
         t.push_back({K::Punct, p, b});
     }
-    t.push_back({K::End, String(), n});
+    Vec<usize> open;
+    for (usize k = 0; k < t.size(); ++k) {
+        const String& p = t[k].text;
+        if (t[k].kind != K::Punct) continue;
+        if (p == "(" || p == "[" || p == "{") open.push_back(k);
+        else if (p == ")" || p == "]" || p == "}") {
+            if (open.empty() || t[open.back()].text[0] != (p == ")" ? '(' : p == "]" ? '[' : '{'))
+                return in.error(t[k].at, "unmatched " + p), false;
+            open.pop_back();
+        }
+    }
+    if (!open.empty()) return in.error(t[open.back()].at, "unmatched " + t[open.back()].text), false;
+    pad(t, n);
     return true;
 }
 

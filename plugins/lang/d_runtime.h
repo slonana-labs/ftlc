@@ -7,6 +7,7 @@ namespace Ftl::Plugins::Dlang {
 inline constexpr const char* support = R"ftlc(
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <string>
@@ -23,6 +24,9 @@ template <class T> struct Array {
   unsigned long off = 0, len = 0;
   Array() {}
   explicit Array(unsigned long n) { grow(n); len = b ? b->used = n : 0; }
+  static void fits(unsigned long n) {
+    if (n > (~0ul >> 2) / sizeof(T)) std::fprintf(stderr, "out of memory: array of %lu elements\n", n), std::exit(1);
+  }
   template <class U> Array(const Array<U>& o) { for (const U& x : o) push((T)x); }
   unsigned long length() const { return len; }
   T* begin() const { return b ? b->p.get() + off : nullptr; }
@@ -39,6 +43,7 @@ template <class T> struct Array {
     return r;
   }
   void grow(unsigned long n) {
+    fits(n);
     if (b && off + n <= b->cap && off + len == b->used) return;
     unsigned long cap = n < 4 ? 4 : n * 2;
     auto nb = std::make_shared<Buf>();
@@ -69,6 +74,7 @@ template <class T, unsigned long N> struct Static {
   T* end() { return v + N; }
   const T* begin() const { return v; }
   const T* end() const { return v + N; }
+  const T& operator[](unsigned long i) const { return const_cast<Static*>(this)->operator[](i); }
   T& operator[](unsigned long i) {
     if (i >= N) std::fprintf(stderr, "range violation: index %lu of %lu\n", i, N), std::exit(1);
     return v[i];
@@ -102,6 +108,12 @@ template <class... R> Array<string> lit(const char* first, const char* second, R
 }
 
 template <class A, class... I> auto slice(A&& a, I... i) requires requires { a.slice(i...); } { return a.slice(i...); }
+template <class A, class I> requires (!std::is_same_v<std::remove_cvref_t<A>, string>) decltype(auto) at(A&& a, const I& i) { return a[i]; }
+inline char& at(string& s, unsigned long i) {
+  if (i >= s.size()) std::fprintf(stderr, "range violation: index %lu of %zu\n", i, s.size()), std::exit(1);
+  return s[i];
+}
+inline char at(const string& s, unsigned long i) { return at(const_cast<string&>(s), i); }
 inline string slice(const string& s) { return s; }
 inline string slice(const string& s, unsigned long i, unsigned long j) {
   if (i > j || j > s.size()) std::fprintf(stderr, "range violation: [%lu..%lu] of %zu\n", i, j, s.size()), std::exit(1);
@@ -110,7 +122,7 @@ inline string slice(const string& s, unsigned long i, unsigned long j) {
 // a copy of the slice keeps the buffer alive if the loop body appends
 template <class T> Array<T> each(const Array<T>& a) { return a; }
 template <class T, unsigned long N> Static<T, N>& each(Static<T, N>& a) { return a; }
-inline const string& each(const string& s) { return s; }
+inline string each(const string& s) { return s; }
 template <class K, class V> Array<V> each(const AA<K, V>& a) { Array<V> r; for (auto& [k, v] : *a.m) r.push(v); return r; }
 template <class A> auto pairs(const A& a) {
   using V = std::remove_cvref_t<decltype(*a.begin())>;
@@ -174,6 +186,8 @@ template <class T, class... R> void format_to(string& out, const char* f, const 
     int n = 1;
     for (++f; *f && n < 24 && (*f == '-' || *f == '+' || *f == '.' || *f == ' ' || (*f >= '0' && *f <= '9')); ++f) spec[n++] = *f;
     char c = *f ? *f++ : 's';
+    const char* allowed = std::is_integral_v<T> || std::is_enum_v<T> ? "sdiuxXoc" : std::is_floating_point_v<T> ? "seEfFgGaA" : "s";
+    if (!std::strchr(allowed, c)) std::fprintf(stderr, "format: %%%c does not fit its argument\n", c), std::exit(1);
     char buf[512];
     if constexpr (std::is_integral_v<T> || std::is_enum_v<T>) {
       if (c != 's') {

@@ -40,7 +40,8 @@ and code they accept may still differ in the cases below. Examples: `tests/plugi
 `in` parameters, `writeln`, `writef`, `format`, `to`, `assert`. No classes, exceptions, delegates, mixins,
 `version`, `scope`, UFCS, ranges, `std.algorithm`, the `in` operator or `^^`. `import` lines are ignored.
 Differences: a map iterates in key order; arguments of your own functions are not evaluated strictly left to
-right; signed overflow is undefined; `float` starts at 0, not NaN.
+right; signed overflow is undefined; `float` starts at 0, not NaN; reading a missing map key adds it instead
+of stopping.
 
 **HolyC.** Top-level code, string and char printing, calls without parentheses, `class`, `union`, postfix
 casts, `Print`. No `asm`, exceptions, `lock`, `` ` `` or chained comparisons. Arithmetic on narrow types follows

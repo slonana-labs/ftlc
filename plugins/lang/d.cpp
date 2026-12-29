@@ -115,7 +115,7 @@ static void simple(Unit& u, Toks& t, const String& own_struct) {
         if (k.is("cast") && t[i + 1].is("(")) continue;
         r.push_back(k);
     }
-    r.push_back(t.back());
+    pad(r, u32(u.in.bytes.size()));
     t = r;
 }
 
@@ -227,6 +227,10 @@ static void expressions(Unit& u, Toks& t) {
             t[m] = punct(")", t[m].at);
             splice(t, i, i + 1, dots ? Toks{punct(",", at)} : Toks{});
             splice(t, b, b, {word("__d::slice", at), punct("(", at)});
+        } else {
+            t[m] = punct(")", t[m].at);
+            splice(t, i, i + 1, {punct(",", at)});
+            splice(t, b, b, {word("__d::at", at), punct("(", at)});
         }
     }
     for (usize i = 1; t[i].kind != K::End; ++i) {
@@ -481,4 +485,4 @@ void provide(const FileIn& in, Out& out) {
 
 FTLC_PLUGIN({.name = "dlang", .providers = {".d"}, .provide = Ftl::Plugins::Dlang::provide,
              .support = Ftl::Plugins::Dlang::support,
-             .support_headers = {"cstdio", "cstdlib", "map", "memory", "string", "type_traits", "utility"}});
+             .support_headers = {"cstdio", "cstdlib", "cstring", "map", "memory", "string", "type_traits", "utility"}});

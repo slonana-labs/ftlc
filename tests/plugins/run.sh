@@ -1,5 +1,6 @@
 # Usage: sh tests/plugins/run.sh <ftlc-plugins> <outdir>. outdir must exist.
 # name.cpp must build and print name.expected; name.reject.cpp must fail with the text after "// error: ".
+# name.dies.cpp must build, then stop with exit 1 and the message in name.dies.expected.
 ftlc=$1 out=$2
 [ -x "$ftlc" ] && [ -d "$out" ] || { echo "usage: sh tests/plugins/run.sh <ftlc-plugins> <outdir>" >&2; exit 2; }
 cd "$(dirname "$0")" || exit 2
@@ -11,6 +12,11 @@ for f in *.cpp; do
         want=$(sed -n 's|^// error: ||p' "$f")
         if FTLC_NOCACHE=1 "$ftlc" "$f" -o "$out/$n" > "$out/$n.log" 2>&1; then r="built"; else
             if grep -qF -- "$want" "$out/$n.log"; then r=; else r="wrong error"; fi
+        fi ;;
+    *.dies.cpp)
+        r=
+        if ! FTLC_NOCACHE=1 "$ftlc" "$f" -o "$out/$n" > "$out/$n.log" 2>&1; then r="build failed"; else
+            "$out/$n" > "$out/$n.out" 2>&1; [ $? = 1 ] && grep -qF -f "$n.expected" "$out/$n.out" || r="did not stop as expected"
         fi ;;
     *)
         r=

@@ -226,7 +226,7 @@ inline V cdr_(const Args& a) { arity(a, 1, 1); return cdr(a[0]); }
 inline V second(const Args& a) { arity(a, 1, 1); return car(cdr(a[0])); }
 inline V third(const Args& a) { arity(a, 1, 1); return car(cdr(cdr(a[0]))); }
 inline V list(const Args& a) { return list_of(a); }
-inline V list_star(const Args& a) { return list_of(Args(a.begin(), a.end() - 1), arg(a, a.size() - 1)); }
+inline V list_star(const Args& a) { arg(a, 0); return list_of(Args(a.begin(), a.end() - 1), a.back()); }
 inline V append(const Args& a) {
   V r = a.empty() ? nil() : a.back();
   for (unsigned long i = a.size(); i-- > 1;) r = list_of(items(a[i - 1]), r);

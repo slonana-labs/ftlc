@@ -204,6 +204,7 @@ void provide(const FileIn& in, Out& out) {
 
 inline constexpr const char* support = R"ftlc(
 #include <cstdio>
+#include <cstdlib>
 // HolyC's Print: every integer prints at full width, whatever the format says
 inline void __hc_putc(unsigned long long c) {
   for (; c; c >>= 8) std::putchar((int)(c & 0xff));
@@ -223,6 +224,10 @@ template <class T, class... R> void __hc_print(const char* f, T v, R... rest) {
     int n = 1;
     for (++f; *f && n < 24 && (*f == '-' || *f == '+' || *f == '.' || (*f >= '0' && *f <= '9')); ++f) spec[n++] = *f;
     char c = *f ? *f++ : 's';
+    const char* allowed = __is_integral(T) || __is_enum(T) ? "diuxXoc" : __is_floating_point(T) ? "eEfFgGaA" : "sp";
+    bool fits = false;
+    for (; *allowed; ++allowed) fits |= *allowed == c;
+    if (!fits) { std::fprintf(stderr, "Print: %%%c does not fit its argument\n", c); std::exit(1); }
     if constexpr (__is_integral(T) || __is_enum(T)) {
       if (c == 'c') __hc_putc((unsigned long long)v);
       else {
@@ -233,7 +238,10 @@ template <class T, class... R> void __hc_print(const char* f, T v, R... rest) {
       spec[n] = c;
       std::printf(spec, (double)v);
     } else {
-      spec[n] = c == 's' || c == 'p' ? c : 's';
+      // only a byte pointer is a string
+      bool text = false;
+      if constexpr (requires { *v; }) text = sizeof(*v) == 1;
+      spec[n] = c == 's' && text ? 's' : 'p';
       std::printf(spec, v);
     }
     __hc_print(f, rest...);
@@ -245,4 +253,4 @@ template <class T, class... R> void __hc_print(const char* f, T v, R... rest) {
 }
 
 FTLC_PLUGIN({.name = "holyc", .providers = {".hc"}, .provide = Ftl::Plugins::Holyc::provide,
-             .support = Ftl::Plugins::Holyc::support, .support_headers = {"cstdio"}});
+             .support = Ftl::Plugins::Holyc::support, .support_headers = {"cstdio", "cstdlib"}});
