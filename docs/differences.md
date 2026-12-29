@@ -45,8 +45,6 @@ does not support gives one error (the few noted below throw at run time instead)
 - A function pointer holds a small number, not a code address. Assembly that calls through one, or puts one on a
   new stack as a return address (hand-written fiber switches), crashes. Call the function by name from a
   file-scope `asm` block (`call f`, `jmp f`); an `asm` statement inside a function cannot name it yet.
-  If file-scope assembly takes the address of one of its functions, an indirect call to an unknown value jumps to it,
-  as with GCC, instead of returning 0. That gives up the check for every function pointer in such a program.
 - Machine code made at run time (a JIT) is callable through a cast pointer with up to 5 integer and 8
   floating-point arguments and a word-sized or `void` result, not variadic.
 - `musttail`: the call is a jump when all its arguments are passed in registers and nothing in the caller's frame can
