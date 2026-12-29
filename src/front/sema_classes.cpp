@@ -1415,9 +1415,9 @@ Func* Parser::access_context() {
     return f;
 }
 
-bool Parser::ns_scope_access() {
-    // not in a template argument list: `A<C::K> C::f()` names K with the access of the member declared after it
-    return fn_ && fn_ == global_init_ && cxx() && soft_depth == 0 && !in_pattern_ && !in_runtime() && !targ_lists_
+bool Parser::ns_scope_access(const StructDef* sd) {
+    // `A<C::K> C::f()` names K with the access of the member declared after it
+    return fn_ && fn_ == global_init_ && cxx() && soft_depth == 0 && !in_pattern_ && !in_runtime() && (!targ_lists_ || targ_decl_owner_ != sd->name)
         && !default_arg_fn_ && !explicit_inst_;
 }
 
@@ -1572,7 +1572,7 @@ bool Parser::access_denied(StructDef* n, const AccessQuery& q, const StructDef* 
     Func* ctx = nullptr;
     if (sfinae_) {
         ctx = fn_ == global_init_ ? nullptr : fn_;
-    } else if (!(ctx = access_context()) && !ns_scope_access()) {
+    } else if (!(ctx = access_context()) && !ns_scope_access(n)) {
         return false;
     }
     AccessClasses cl;

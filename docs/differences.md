@@ -77,7 +77,7 @@ does not support gives one error (the few noted below throw at run time instead)
 - Without `-fstrict-std`, `std::sort`, `std::partial_sort`, `std::nth_element` and the heap functions may leave equal elements (`-0.0` and `0.0`, records with equal keys) in another order than GCC, and make a different number of copies and moves.
 - The C Bessel functions (`j0`, `y0`, `jn` ...) are not provided, and `__cpp_lib_math_special_functions` is not defined; the C++17 ones (`std::cyl_bessel_j`, `std::cyl_neumann`, `std::sph_bessel` ...) are.
 - `-fstrict-std` gives libstdc++'s `std::hash` values, glibc's `rand()` sequence, GCC's order of equal elements and of
-  unordered containers (not `begin(n)` bucket iteration, and math results still differ).
+  unordered containers (not `begin(n)` bucket iteration or `bucket_count()`, not rehash points after a copy that threw, and math results still differ).
 - With an integer, enum or pointer key, `merge` between an unordered container that uses `std::hash` (one that cannot
   throw) and one that uses another hash function moves the elements to new nodes: references to them end, and they
   must be movable. Their node handle types differ, too. GCC rejects most such calls.

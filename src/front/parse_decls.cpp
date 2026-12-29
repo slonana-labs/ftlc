@@ -4447,17 +4447,16 @@ Type* Parser::declarator(Type* base, u32* name, Vec<Var*>* params, bool direct_i
                             deferred_nx_at = at;
                         else
                             defer_nx = false;
-                        // A candidate's specifier can name its own overload set: a specialization that is
-                        // already evaluating this one counts as potentially throwing, which ends the cycle.
+                        // a specifier can name its own overload set: re-entering the same specialization ends the cycle
                         Vec<Type*> types;
                         if (params)
                             for (const Var* p : *params) types.push_back(p->ty);
-                        const bool cycle = any_of(nx_open_, [&](const Pair<usize, Vec<Type*>>& o) {
-                            return o.first == at && std::ranges::equal(o.second, types, [&](Type* a, Type* b) { return same_type(a, b); });
+                        const bool cycle = any_of(nx_open_, [&](const Pair<Pair<usize, u64>, Vec<Type*>>& o) {
+                            return o.first.first == at && o.first.second == nx_spec_ && std::ranges::equal(o.second, types, [&](Type* a, Type* b) { return same_type(a, b); });
                         });
                         if (!defer_nx && cycle) ne = false;
                         else if (!defer_nx) {
-                            nx_open_.push_back({at, types});
+                            nx_open_.push_back({{at, nx_spec_}, types});
                             evaluated = nx_operand_at(params, packs, ne);
                             nx_open_.pop_back();
                         }
@@ -7751,8 +7750,7 @@ void Parser::global_var_init(u32 name, Type* ty, DeclSpec& ds, SrcLoc loc) {
     bool fresh = false;
     if (prev && prev->kind == EntryKind::Var && prev->depth == 0 && prev->ns == cur_ns_) {
         g = static_cast<Var*>(prev->p);
-        // Each file's declaration keeps its own type, as with separate compilation (blst declares a G1 generator
-        // as affine and defines it as a projective point). check_global_redecl rejects a mismatch within one file.
+        // each file's declaration keeps its own type, as with separate compilation (blst does this)
         if (!in_runtime() && !ds.is_auto && g->ty->is_struct() && ty->is_struct() && !same_type(Types::unqual(g->ty), Types::unqual(ty))) {
             if (g->alias) g = g->alias;
             if (ds.is_extern && !init && !paren) {

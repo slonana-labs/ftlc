@@ -1,6 +1,5 @@
 #pragma once
-// -fstrict-std: the core library needs no #include in FTLC, but GCC rejects such a file. These are the standard
-// headers after which g++ 13 -std=c++20 accepts each name (measured, one compile per name and header).
+// -fstrict-std: the headers after which g++ 13 -std=c++20 accepts each name, one compile per pair
 namespace {
 struct CoreName { StringView name; bool global; InitList<StringView> from; };
 void check_core_includes(StringView src, const TextScan& scan) {
@@ -144,7 +143,7 @@ void check_core_includes(StringView src, const TextScan& scan) {
         for (auto& n : names) n.have |= std::ranges::find(n.from, h) != n.from.end();
     }
     auto ident = [](char c) { return Ftl::is_ident_char(c); };
-    u32 line = 1;
+    u32 line = 1, cond = 0;  // names under a conditional may not be compiled at all
     bool typedefs = src.find("typedef") != StringView::npos;  // such a program may declare the global names itself
     StringView last, before;
     for (usize i = 0; i < src.size(); ++i) {
@@ -152,7 +151,19 @@ void check_core_includes(StringView src, const TextScan& scan) {
         if (c == '\n') { ++line; continue; }
         if (c == ' ' || c == '\t' || c == '\r') continue;
         if (c == '#' && (i == 0 || src[i - 1] == '\n')) {  // directives name macros, not the library
+            usize at = i + 1;
             while (i + 1 < src.size() && (src[i + 1] != '\n' || src[i] == '\\')) line += src[++i] == '\n';
+            auto word = [&] {
+                while (at < src.size() && (src[at] == ' ' || src[at] == '\t')) ++at;
+                usize b = at;
+                while (at < src.size() && ident(src[at])) ++at;
+                return src.substr(b, at - b);
+            };
+            StringView d = word();
+            if (d == "if" || d == "ifdef" || d == "ifndef") ++cond;
+            else if (d == "endif" && cond) --cond;
+            else if (d == "define")
+                for (StringView name = word(); auto& n : names) n.have |= !n.qualified && n.name == name;
             continue;
         }
         if (c == '/' && i + 1 < src.size() && src[i + 1] == '/') {
@@ -190,8 +201,8 @@ void check_core_includes(StringView src, const TextScan& scan) {
             bool std_colons = last == "::" && before == "std";
             bool member = last == "." || (last == ">" && before == "-") || (last == "::" && !std_colons);
             for (auto& n : names) {
-                if (n.name != t || n.have || member || n.qualified != std_colons) continue;
-                if (!n.qualified && (last == "using" || typedefs)) continue;
+                if (n.name != t || n.have || member || cond || n.qualified != std_colons) continue;
+                if (!n.qualified && (n.have = last == "using" || typedefs)) continue;  // declared by this file
                 Ftl::fatal(Ftl::SrcLoc{line, 1}, "-fstrict-std: '{}{}' needs a #include that provides it (GCC rejects this)",
                            StringView(n.qualified ? "std::" : ""), t);
             }

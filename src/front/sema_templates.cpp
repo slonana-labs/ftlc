@@ -3497,6 +3497,16 @@ static Type* nttp_int_only(Type* t) {
 
 Vec<TArg> Parser::parse_template_arg_list(TemplateDef* td_in, const Vec<TemplateDef*>* overloads, const TArg* first) {
     Override in_list(targ_lists_, targ_lists_ + 1);
+    Override owner(targ_decl_owner_, targ_decl_owner_);
+    if (targ_lists_ == 1 && fn_ == global_init_) {  // `A<C::K> C::f()`: find the C
+        usize open = pos_;
+        skip_angles();
+        while (is(Tok::Star) || is(Tok::Amp) || is(Tok::AmpAmp) || is(Tok::KwConst)) next();
+        u32 cls = 0;
+        while (is(Tok::Ident) && peek(1).kind == Tok::ColonColon) cls = peek().sym, next(), next();
+        targ_decl_owner_ = cls;
+        pos_ = open;
+    }
     usize name_at = pos_ - 1;
     expect(Tok::Lt);
     auto overloads_agree_on_kind_at = [&](usize i) -> TemplateDef* {
@@ -6514,6 +6524,11 @@ Func* Parser::instantiate_func(TemplateDef* td, const Vec<TArg>& args) {
         bool v;
         ~PatternUndo() { p = v; }
     } pattern_undo{in_pattern_, exchange(in_pattern_, false)};
+    struct NxSpec {
+        u64& s;
+        u64 v;
+        ~NxSpec() { s = v; }
+    } nx_spec{nx_spec_, exchange(nx_spec_, inst_hash(td, args))};
     u32 inst_depth = (fn_ ? fn_->inst_depth : 0) + 1;
     if (inst_depth > max_inst_depth) inst_depth_exceeded("function", interner().name(td->name));
     if (signature_may_fail(td, &args)) {

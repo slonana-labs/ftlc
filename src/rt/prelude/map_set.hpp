@@ -1099,6 +1099,9 @@ struct __ftl_assoc {
         }
         q = nx;
       }
+#ifdef __FTL_STRICT_STD
+      if constexpr (!__multi) t.go.hint = 1;
+#endif
     }
     return c;
   }
@@ -1143,8 +1146,15 @@ struct __ftl_assoc {
     if ((const void*)&o == (const void*)this) return;
     if constexpr (!__ord) {
       Node* last = nullptr;
+#ifdef __FTL_STRICT_STD  // libstdc++ sizes once for the whole source
+      if constexpr (__multi) t.reserve((unsigned long)(t.n + o.t.n));
+      else t.go.hint = o.t.n ? (unsigned long)o.t.n : 1;
+#endif
       for (auto* q = o.t.first(); q;) {
         auto* nx = q->next;
+#ifdef __FTL_STRICT_STD
+        const unsigned long __had = (unsigned long)t.n;
+#endif
         if constexpr (!is_same_v<decltype(q), Node*>) {
           unsigned long c = t.code(q->kv.first);
           Node* f = t.findCode(q->kv.first, c);
@@ -1171,6 +1181,9 @@ struct __ftl_assoc {
           o.t.detach(q);
           t.insertNode(q, __multi);
         }
+#ifdef __FTL_STRICT_STD
+        if (!__multi && (unsigned long)t.n == __had && t.go.hint > 1) --t.go.hint;  // a duplicate stayed behind
+#endif
         q = nx;
       }
     } else if constexpr (!is_same_v<typename O::Node, Node>) {
