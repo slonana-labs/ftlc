@@ -5180,6 +5180,11 @@ void Parser::file_scope_asm() {
     bool own_labels = text.starts_with(".ftl_assembly_file");
     af.own_labels = own_labels;
     StringSet globals, weaks, commons;  // a .comm symbol yields to a real definition, as with ld
+    StringSet typed_fns;
+    for (StringView l : asm_split(text, '\n'))
+        for (StringView st : asm_split(l, ';'))
+            if ((st = trim(st)).starts_with(".type") && st.ends_with("function"))
+                typed_fns.emplace(trim(st.substr(5, st.find(',') - 5)));
     for (StringView l : asm_split(text, '\n'))
         for (StringView st : asm_split(l, ';')) {
             usize sp = (st = trim(st)).find_first_of(" \t");
@@ -5342,6 +5347,11 @@ void Parser::file_scope_asm() {
     };
     auto text_line = [&](StringView l) {
         af.indirect |= (l.starts_with("call") || l.starts_with("jmp")) && l.contains('*');
+        // lea f(%rip) of a function: C may receive that code address and call it through a function pointer
+        if (usize at = l.find("(%rip)"); l.starts_with("lea") && at != StringView::npos) {
+            usize from = l.substr(0, at).find_last_of(" \t,");
+            asm_gives_code_ |= from != StringView::npos && typed_fns.contains(String(l.substr(from + 1, at - from - 1)));
+        }
         code += l, code += '\n';
         code_lines.push_back(loc.line);
     };
