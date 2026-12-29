@@ -929,11 +929,20 @@ struct IncludePlan : Ftl::ProgramFiles {
         for (usize f = roots; f < begin.size(); ++f)
             if (!reached[f] && id_file[id[f]] == f && search_cxx[search_of[f]]) blank(begin[f], file_end(f));
     }
-    usize next_define(const String& name, usize& i) const {
+    // Odd directives hide defines from the marks: index each "define" once, not the whole text once per name.
+    Vec<usize> odd_defines;
+    usize odd_indexed = 0;
+    usize next_define(const String& name, usize& i) {
         if (odd_directive) {
-            usize at = text.find(name, i);
-            i = at + 1;
-            return at;
+            for (usize d; (d = text.find("define", odd_indexed)) != String::npos;) {
+                usize at = d + 6;
+                while (at < text.size() && (text[at] == ' ' || text[at] == '\t')) ++at;
+                odd_defines.push_back(at), odd_indexed = d + 6;
+            }
+            odd_indexed = max(odd_indexed, text.size() >= 6 ? text.size() - 5 : usize{0});
+            while (i < odd_defines.size())
+                if (usize at = odd_defines[i++]; StringView(text).substr(at).starts_with(name)) return at;
+            return String::npos;
         }
         const u32 want = first_bytes(name), mask = name.size() < 4 ? (1u << name.size() * 8) - 1 : ~0u;
         while (i < defines.size())

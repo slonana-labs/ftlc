@@ -1647,6 +1647,8 @@ Type* Parser::struct_spec() {
     if (!slot || own_class || shadow || (cxx() && depth() == 0 && slot->sd->local_fn && !anon)
         || (slot->sd->complete && (is(Tok::LBrace) || (cxx() && is(Tok::Colon))) && depth() > 0)) {
         if (!anon && fn_ && depth() > 0) block_tags_.push_back({depth(), key, slot});
+        // a tag first named in a C prototype ends with its file, or the next file would pick it up
+        else if (!anon && !cxx() && !fn_ && depth() > 0 && !slot) proto_tags_.push_back(key);
         StructDef* sd = arena().make<StructDef>();
         sd->name = name;
         sd->ns = cur_ns_;
@@ -4445,7 +4447,20 @@ Type* Parser::declarator(Type* base, u32* name, Vec<Var*>* params, bool direct_i
                             deferred_nx_at = at;
                         else
                             defer_nx = false;
-                        if (!defer_nx) evaluated = nx_operand_at(params, packs, ne);
+                        // A candidate's specifier can name its own overload set: a specialization that is
+                        // already evaluating this one counts as potentially throwing, which ends the cycle.
+                        Vec<Type*> types;
+                        if (params)
+                            for (const Var* p : *params) types.push_back(p->ty);
+                        const bool cycle = any_of(nx_open_, [&](const Pair<usize, Vec<Type*>>& o) {
+                            return o.first == at && std::ranges::equal(o.second, types, [&](Type* a, Type* b) { return same_type(a, b); });
+                        });
+                        if (!defer_nx && cycle) ne = false;
+                        else if (!defer_nx) {
+                            nx_open_.push_back({at, types});
+                            evaluated = nx_operand_at(params, packs, ne);
+                            nx_open_.pop_back();
+                        }
                         if (!defer_nx && class_body_depth_ > 0 && !in_runtime())
                             if (u8 why = evaluated ? nx_names_member(at) : 1)
                                 nx_late_at_ = at, nx_late_always_ = !evaluated, nx_late_methods_ = why == 1;
@@ -4700,7 +4715,8 @@ void Parser::using_directive() {
         for (u32 n = cur_ns_;; n = nss_[n].parent) {
             bool known = false;
             for (usize i = 0; i < nss_[n].usings.size() && !known; ++i)
-                known = nss_[n].usings[i] == target && nss_[n].using_pos[i] <= at && using_visible(nss_[n].using_pos[i]);
+                // only a directive every file sees makes this one redundant: another file may include just this header
+                known = nss_[n].usings[i] == target && (nss_[n].using_pos[i] == 0 || nss_[n].using_pos[i] == at);
             if (!known) {
                 nss_[n].usings.push_back(target);
                 nss_[n].using_pos.push_back(at);
@@ -5314,7 +5330,7 @@ void Parser::file_scope_asm() {
     auto trim = asm_trim;
     bool own_labels = text.starts_with(".ftl_assembly_file");
     af.own_labels = own_labels;
-    StringSet globals, weaks, objects, functions, addressed;
+    StringSet globals, weaks, objects, functions, addressed, commons;  // .comm yields to a real definition
     for (StringView l : asm_split(text, '\n'))
         for (StringView st : asm_split(l, ';')) {
             usize sp = (st = trim(st)).find_first_of(" \t");
@@ -5362,6 +5378,11 @@ void Parser::file_scope_asm() {
             Var* v = static_cast<Var*>(e->p);
             if (Type* t = v->ty; t->kind == TypeKind::Array && t->count < 0 && t->base->size > 0 && !v->has_init)
                 v->ty = Types::array(t->base, i64((bytes.size() + t->base->size - 1) / t->base->size));
+            if (v->has_init && commons.contains(name)) {
+                for (auto& [l, off] : block_labels) af.data[l] = {v, off};
+                block_labels.clear(), bytes.clear(), af.data_refs.resize(refs_from), name.clear();
+                return;
+            }
             if (v->has_init && weaks.contains(name)) {
                 name += ".weak" + std::to_string(file);
                 e = nullptr;
@@ -5579,7 +5600,8 @@ void Parser::file_scope_asm() {
         if (dir == ".section" || dir == ".pushsection") {
             if (dir == ".pushsection") pushed.push_back(sec);
             StringView sn = trim(arg.substr(0, arg.find(',')));
-            usize quote = arg.find('"');
+            if (sn.size() > 1 && sn.front() == '"' && sn.back() == '"') sn = sn.substr(1, sn.size() - 2);
+            usize comma = arg.find(','), quote = comma == StringView::npos ? comma : arg.find('"', comma);
             StringView flags = quote != StringView::npos ? arg.substr(quote) : StringView();
             flags = flags.substr(0, flags.find('"', 1));
             auto defines_label = [&](StringView b) {
@@ -5670,7 +5692,7 @@ void Parser::file_scope_asm() {
                 fatal(loc, "file-scope asm: '{}' needs a name and a size", dir);
             flush();
             name = String(trim(a[0]));
-            if (dir == ".comm") globals.insert(name);
+            if (dir == ".comm") globals.insert(name), weaks.insert(name), commons.insert(name);
             align = a.size() > 2 ? max<u32>(u32(number(a[2])), 1) : 1;
             block_labels.push_back({name, 0});
             bytes.resize(size_arg(a[1]));
@@ -7729,6 +7751,24 @@ void Parser::global_var_init(u32 name, Type* ty, DeclSpec& ds, SrcLoc loc) {
     bool fresh = false;
     if (prev && prev->kind == EntryKind::Var && prev->depth == 0 && prev->ns == cur_ns_) {
         g = static_cast<Var*>(prev->p);
+        // Each file's declaration keeps its own type, as with separate compilation (blst declares a G1 generator
+        // as affine and defines it as a projective point). check_global_redecl rejects a mismatch within one file.
+        if (!in_runtime() && !ds.is_auto && g->ty->is_struct() && ty->is_struct() && !same_type(Types::unqual(g->ty), Types::unqual(ty))) {
+            if (g->alias) g = g->alias;
+            if (ds.is_extern && !init && !paren) {
+                Var* a = new_var(name, ty);
+                a->loc = loc;
+                a->global = true;
+                a->alias = g;
+                a->is_const = cxx() ? decl_const(ty, ds) : c_decl_const_;
+                g->referenced = g->addr_taken = g->written = true;
+                g->const_init = g->ro_image = false;
+                prog_.global_aliases.push_back(a);
+                const_cast<Entry*>(prev)->p = a;
+                return;
+            }
+            if (g->undefined) g->ty = ty, g->data().assign(ty->size, 0);
+        }
         unit_shared(g, loc);
         if (cxx() && tu_main_lines_ && ds.is_extern && !in_runtime() && !in_tu_main(loc)
             && any_of(tu_local_, [&](const Pair<u32, void*>& l) { return l.second == g; }))
@@ -7739,7 +7779,7 @@ void Parser::global_var_init(u32 name, Type* ty, DeclSpec& ds, SrcLoc loc) {
             return;
         }
         if (!ds.is_extern || init || paren) g->tls_undef = false;
-        if (!asm_blobs_.empty() && (init || paren) && asm_blobs_.contains(g))
+        if (!asm_blobs_.empty() && (init || paren) && asm_blobs_.contains(g) && !asm_weak_vars_.erase(g))  // weak and .comm yield
             fatal(loc, "multiple definition of '{}' (file-scope asm defines it too)",
                   interner().name(name));
         if (!asm_blobs_.empty()) retype_asm_data(g, ty);

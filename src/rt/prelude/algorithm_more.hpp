@@ -111,6 +111,23 @@ template <class It, class S, class O, class G> O __ftl_sample(It f, S l, O out, 
     long unseen = 0;
     for (It i = f; i != l; ++i) unseen++;
     long need = n;
+#ifdef __FTL_STRICT_STD
+    // as libstdc++: two selection draws from one random number while the range allows it
+    unsigned long pool = (unsigned long)unseen, range = (unsigned long)(g.max() - g.min());
+    if (pool && range / pool >= pool)
+      while (need > 0 && pool >= 2) {
+        unsigned long x = __ftl_uniform_u(g, pool * (pool - 1) - 1);
+        long a = (long)(x / (pool - 1)), b = (long)(x % (pool - 1));
+        --pool;
+        if (a < need) *out = *f, ++out, --need;
+        ++f;
+        if (need == 0) break;
+        --pool;
+        if (b < need) *out = *f, ++out, --need;
+        ++f;
+      }
+    unseen = (long)pool;
+#endif
     for (; need > 0 && f != l; ++f, unseen--)
       if ((long)__ftl_uniform_u(g, (unsigned long)(unseen - 1)) < need) {
         *out = *f;
@@ -944,6 +961,7 @@ template <class T, class C> void partial_sort(T* first, T* mid, T* last, C c) {
   __ftl_heap_select(first, mid, last, c);
   __ftl_heap_drain<T>(first, mid - first, c);
 }
+#ifndef __FTL_STRICT_STD
 template <class T> void partial_sort(T* first, T* mid, T* last) { partial_sort(first, mid, last, __ftl_lt()); }
 template <class T, class C> void nth_element(T* first, T* nth, T* last, C cmp) {
   if (nth >= last || last - first < 2) return;
@@ -962,11 +980,14 @@ template <class T, class C> void nth_element(T* first, T* nth, T* last, C cmp) {
   __ftl_insert_sort(first, last, cmp);
 }
 template <class T> void nth_element(T* first, T* nth, T* last) { nth_element(first, nth, last, __ftl_lt()); }
+#endif
+#ifndef __FTL_STRICT_STD
 template <class It> concept __ftl_rand_obj_it = !is_pointer_v<It> && requires(It a, It b) { a - b; a[0]; };
 template <__ftl_rand_obj_it It, class... C> void nth_element(It first, It nth, It last, C... c) {
   long k = nth - first;
   __ftl_staged(first, last, [&](auto* b, auto* e) { nth_element(b, b + k, e, c...); });
 }
+#endif
 template <__ftl_rand_obj_it It, class... C> void partial_sort(It first, It mid, It last, C... c) {
   long k = mid - first;
   __ftl_staged(first, last, [&](auto* b, auto* e) { partial_sort(b, b + k, e, c...); });

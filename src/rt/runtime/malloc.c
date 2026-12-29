@@ -195,6 +195,7 @@ char* __ftl_spare_take_chunk(long* size) {
 }
 struct __ftl_owner {
   char* remote;
+  char* pending;  // taken from remote, not yet returned to the free lists; owner only
   struct __ftl_owner* next;
   int dead;
 };
@@ -270,9 +271,11 @@ __attribute__((noinline)) void __ftl_free_remote(struct __ftl_owner* o, char* c)
   }
   if (__FTL_LOAD4(&o->dead)) __FTL_XCHG4(&__ftl_orphans, 1);
 }
-void __ftl_take_remote(struct __ftl_owner* o) {
-  char* p = (char*)__FTL_XCHGP(&o->remote, 0);
-  while (p) {
+// Other threads' frees come back in bounded batches: a whole backlog in one malloc stalls its caller.
+void __ftl_take_remote(struct __ftl_owner* o, long max) {
+  char* p = o->pending;
+  if (!p) p = (char*)__FTL_XCHGP(&o->remote, 0);
+  while (p && max--) {
     char* next = *(char**)p;
     long cls = __ftl_hl_class(p);
     if (__FTL_HARD) __ftl_protect(p, __ftl_free_lists[cls]);
@@ -280,15 +283,16 @@ void __ftl_take_remote(struct __ftl_owner* o) {
     __ftl_free_lists[cls] = p;
     p = next;
   }
+  o->pending = p;
 }
 __attribute__((noinline)) char* __ftl_remote_block(long c) {
   struct __ftl_owner* me = __ftl_me;
-  if (me && __FTL_LOADP(&me->remote)) __ftl_take_remote(me);
+  if (me && (me->pending || __FTL_LOADP(&me->remote))) __ftl_take_remote(me, 256);
   if (!__ftl_free_lists[c] && __FTL_LOAD4(&__ftl_orphans)) {
     __FTL_XCHG4(&__ftl_orphans, 0);
     __FTL_SPARE_LOCK();
     for (struct __ftl_owner* o = __ftl_dead_owners; o; o = o->next)
-      if (__FTL_LOADP(&o->remote)) __ftl_take_remote(o);
+      if (__FTL_LOADP(&o->remote)) __ftl_take_remote(o, 0x7fffffffffffffffL);
     __FTL_SPARE_UNLOCK();
   }
   return __ftl_free_lists[c];
@@ -296,7 +300,7 @@ __attribute__((noinline)) char* __ftl_remote_block(long c) {
 void __ftl_owner_exit(void) {
   struct __ftl_owner* o = __ftl_me;
   if (!o) return;
-  __ftl_take_remote(o);
+  while (o->pending || __FTL_LOADP(&o->remote)) __ftl_take_remote(o, 0x7fffffffffffffffL);
   __FTL_SPARE_LOCK();
   __FTL_XCHG4(&o->dead, 1);
   o->next = __ftl_dead_owners;

@@ -32,7 +32,7 @@ char* map_aligned_chunks(usize n) {
     uptr at = reinterpret_cast<uptr>(m), aligned = (at + size - 1) & ~(size - 1);
     if (aligned > at) munmap(m, aligned - at);
     munmap(reinterpret_cast<void*>(aligned + len), at + size - aligned);
-    madvise(reinterpret_cast<void*>(aligned), len, MADV_HUGEPAGE);
+    // no MADV_HUGEPAGE: under defrag=madvise each fault can stall on compaction
     return reinterpret_cast<char*>(aligned);
 }
 void* map_chunk() {

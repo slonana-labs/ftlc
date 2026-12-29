@@ -3415,9 +3415,12 @@ bool Parser::expand_pattern_arg(Vec<TArg>& v, bool value, const TParamDef* tp, b
             continue;
         }
         saw_ellipsis_ = false;
+        // naming a type in an expanded pack must not instantiate it, as in the unexpanded case
+        bool sv_lazy = exchange(decl_types_lazy_, decl_types_lazy_ || !in_runtime());
         bool sv_targ = exchange(in_type_arg_, in_type_arg_ || in_runtime());
         Type* t = type_name();
         in_type_arg_ = sv_targ;
+        decl_types_lazy_ = sv_lazy;
         saw_ellipsis_ = false;
         pop_scope();
         undo_renames(rmark);
@@ -3493,6 +3496,7 @@ static Type* nttp_int_only(Type* t) {
 }
 
 Vec<TArg> Parser::parse_template_arg_list(TemplateDef* td_in, const Vec<TemplateDef*>* overloads, const TArg* first) {
+    Override in_list(targ_lists_, targ_lists_ + 1);
     usize name_at = pos_ - 1;
     expect(Tok::Lt);
     auto overloads_agree_on_kind_at = [&](usize i) -> TemplateDef* {
@@ -5321,6 +5325,8 @@ usize Parser::defining_base(const TemplateDef* td) const {
 }
 
 Type* Parser::instantiate_class_new(TemplateDef* td, Vec<TArg>& args, String& key) {
+    // a class runs no code: temporaries of its constant expressions must not be destroyed by the function naming it
+    struct DropTemps { Vec<Var*>& temps; usize n; ~DropTemps() { if (temps.size() > n) temps.resize(n); } } drop_temps{temps_, temps_.size()};
     Override no_lambda(lambda_auto_types_, nullptr);
     static const u32 make_seq_sym = interner().intern("__ftl_make_seq");
     if (td->runtime && args.size() == 2 && args[0].ty && !args[1].ty && td->name == make_seq_sym) {

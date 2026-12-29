@@ -1264,6 +1264,11 @@ int seteuid(unsigned e) { return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_se
 int setegid(unsigned e) { return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_setresgid, -1L, (long)(int)e, -1L)); }
 int setpgrp(void) { return setpgid(0, 0); }
 int chroot(const char* path) { return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_chroot, (long)path)); }
+int mount(const char* source, const char* target, const char* type, unsigned long flags, const void* data) {
+  return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_mount, (long)source, (long)target, (long)type, (long)flags, (long)data));
+}
+int umount2(const char* target, int flags) { return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_umount2, (long)target, (long)flags)); }
+int umount(const char* target) { return umount2(target, 0); }
 void sync(void) { __builtin_syscall(__FTL_NR_sync); }
 int sethostname(const char* name, unsigned long n) { return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_sethostname, (long)name, (long)n)); }
 int setdomainname(const char* name, unsigned long n) { return (int)__ftl_sysret(__builtin_syscall(__FTL_NR_setdomainname, (long)name, (long)n)); }

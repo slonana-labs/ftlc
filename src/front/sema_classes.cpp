@@ -1416,7 +1416,8 @@ Func* Parser::access_context() {
 }
 
 bool Parser::ns_scope_access() {
-    return fn_ && fn_ == global_init_ && cxx() && soft_depth == 0 && !in_pattern_ && !in_runtime()
+    // not in a template argument list: `A<C::K> C::f()` names K with the access of the member declared after it
+    return fn_ && fn_ == global_init_ && cxx() && soft_depth == 0 && !in_pattern_ && !in_runtime() && !targ_lists_
         && !default_arg_fn_ && !explicit_inst_;
 }
 
@@ -2720,7 +2721,7 @@ Type* Parser::class_body(Type* st, u32 name) {
         }
         bool is_dtor = is(Tok::Tilde);
         usize ck = 1;
-        if (cxx() && peek().kind == Tok::Ident && peek().sym == ctor_name && peek(1).kind == Tok::Lt && sd->tmpl) {
+        if (cxx() && peek().kind == Tok::Ident && peek().sym == ctor_name && peek(1).kind == Tok::Lt) {
             usize sv = pos_;
             next();
             skip_angles();
@@ -2734,7 +2735,7 @@ Type* Parser::class_body(Type* st, u32 name) {
                             && peek(ck + 1).kind != Tok::AmpAmp && !is_friend))) {
             if (is_dtor) next();
             next();
-            if (is(Tok::Lt) && sd->tmpl) skip_angles();
+            if (is(Tok::Lt)) skip_angles();
             Vec<Var*> params;
             SrcLoc at = peek().loc();
             Type* fty = declarator(void_type, nullptr, &params);

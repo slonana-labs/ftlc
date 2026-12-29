@@ -45,6 +45,8 @@ does not support gives one error (the few noted below throw at run time instead)
 - A function pointer holds a small number, not a code address. Assembly that calls through one, or puts one on a
   new stack as a return address (hand-written fiber switches), crashes. Call the function by name from a
   file-scope `asm` block (`call f`, `jmp f`); an `asm` statement inside a function cannot name it yet.
+  If file-scope assembly takes the address of one of its functions, an indirect call to an unknown value jumps to it,
+  as with GCC, instead of returning 0. That gives up the check for every function pointer in such a program.
 - Machine code made at run time (a JIT) is callable through a cast pointer with up to 5 integer and 8
   floating-point arguments and a word-sized or `void` result, not variadic.
 - `musttail`: the call is a jump when all its arguments are passed in registers and nothing in the caller's frame can
@@ -70,11 +72,14 @@ does not support gives one error (the few noted below throw at run time instead)
 - `rand()` is a PCG generator: seeded sequences differ from GCC's. Fast engines: `ftl::pcg32`, `ftl::pcg64`.
 - FTLC's own additions (`<ftl/debug.h>`, `<ftl/sha256.h>`, the PCG engines): [library additions](library.md).
 - A core of the library needs no `#include`: `std::string`, `std::vector`, `std::function`, `uint32_t`, `size_t` (in C too) compile without their headers, which GCC and Clang reject. The rest (`std::map`, `std::optional` ...) needs its header.
-- Seeded `<random>` distributions, `std::shuffle` and `std::sample` print other values than GCC's, also under `-fstrict-std`; the engines (`std::mt19937` ...), `std::seed_seq` and `std::generate_canonical` match.
-- `std::sort`, `std::partial_sort`, `std::nth_element` and the heap functions may leave equal elements (`-0.0` and `0.0`, records with equal keys) in another order than GCC, and make a different number of copies and moves.
+  With `-fstrict-std`, naming one of them without a header that GCC 13 would accept it from is an error.
+- Seeded `<random>` distributions, `std::shuffle` and `std::sample` print other values than GCC's; the engines
+  (`std::mt19937` ...), `std::seed_seq` and `std::generate_canonical` match. With `-fstrict-std` they match too, except
+  `poisson`, `binomial` and `negative_binomial`, and `cauchy` where `tan` differs.
+- Without `-fstrict-std`, `std::sort`, `std::partial_sort`, `std::nth_element` and the heap functions may leave equal elements (`-0.0` and `0.0`, records with equal keys) in another order than GCC, and make a different number of copies and moves.
 - The C Bessel functions (`j0`, `y0`, `jn` ...) are not provided, and `__cpp_lib_math_special_functions` is not defined; the C++17 ones (`std::cyl_bessel_j`, `std::cyl_neumann`, `std::sph_bessel` ...) are.
-- `-fstrict-std` gives libstdc++'s `std::hash` values and glibc's `rand()` sequence.
-- Unordered containers iterate in another order than GCC's, also under `-fstrict-std`.
+- `-fstrict-std` gives libstdc++'s `std::hash` values, glibc's `rand()` sequence, GCC's order of equal elements and of
+  unordered containers (not `begin(n)` bucket iteration, and math results still differ).
 - With an integer, enum or pointer key, `merge` between an unordered container that uses `std::hash` (one that cannot
   throw) and one that uses another hash function moves the elements to new nodes: references to them end, and they
   must be movable. Their node handle types differ, too. GCC rejects most such calls.
@@ -100,3 +105,5 @@ does not support gives one error (the few noted below throw at run time instead)
 - Thread cancellation is deferred only, and only `pthread_testcancel` and the condition variable waits act on it,
   not `read`, `sleep` or other blocking calls; robust mutexes behave as normal ones; no
   `mq_notify` with `SIGEV_THREAD`.
+
+- `mallinfo2` returns zeros, `malloc_trim` does nothing and `mallopt` returns 0 (not applied); `backtrace` finds no frames.

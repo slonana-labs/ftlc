@@ -526,6 +526,7 @@ struct ParseState {
     bool no_gt_ = false;
     bool decl_types_lazy_ = false;
     bool in_type_arg_ = false;
+    u32 targ_lists_ = 0;  // template argument lists being parsed
     bool ref_return_ctx_ = false;
     Func* no_odr_use_fn_ = nullptr;
     Func* no_capture_fn_ = nullptr;
@@ -2356,7 +2357,7 @@ class Parser : TokenCursor, ParseState, SoftState {
         if (!v) return false;
         if (v->kind == EntryKind::Template || v->kind == EntryKind::Type) return true;
         if (v->kind == EntryKind::Func) return peek(3).kind != Tok::LParen;
-        if (v->kind == EntryKind::Var && first_end == 3) return !static_cast<Var*>(v->p)->ty->is_integer();
+        if (v->kind == EntryKind::Var && first_end == 3) return !unref(static_cast<Var*>(v->p)->ty)->is_integer();
         return false;
     }
     Type* nested_outer_ = nullptr;
@@ -3131,6 +3132,7 @@ class Parser : TokenCursor, ParseState, SoftState {
     void unit_funcs_end();
     Func* unhide_func(u32 name, Type* ty, const ParamCv& pcv);
     Vec<Pair<u32, Type*>> tu_tags_;
+    Vec<u32> proto_tags_;
     Vec<Pair<u32, void*>> group_local_;
     Vec<Pair<u32, Var*>> header_statics_;
     Vec<Pair<u32, Type*>> group_tags_;
@@ -3545,6 +3547,7 @@ class Parser : TokenCursor, ParseState, SoftState {
     UnorderedMap<String, Vec<Func*>> addr_taken_;
     StringSet fp_open_;
     StringSet fp_raw_;
+    Vec<Pair<Type*, Func*>> fp_result_ctors_;  // scalar result type -> constructor of the class a pointer returns
     bool fp_to_data_ = false;
     StringSet fp_vals_to_data_;
     UnorderedMap<String, StringSet> fp_cast_from_;
@@ -3777,6 +3780,7 @@ class Parser : TokenCursor, ParseState, SoftState {
     };
     Vec<NxDefer> nx_defer_;
     UnorderedMap<StructDef*, UnorderedMap<u32, Vec<Func*>>> nx_deferred_;
+    Vec<Pair<usize, Vec<Type*>>> nx_open_;  // noexcept operands being evaluated: position and parameter types
     bool nx_operand_at(Vec<Var*>* params, ListRef<u32> packs, bool& ne);
     u8 nx_names_member(usize at);
     bool nx_names_later_member(const LateNx& l, StructDef* sd, const UnorderedMap<u32, usize>* last);
@@ -4903,7 +4907,18 @@ class Parser : TokenCursor, ParseState, SoftState {
             : assign(d, s);
     }
     Expr* vector_init(Var* v, Vec<Expr*>& args, Expr* init, SrcLoc loc) {
-        return vector_init_at([&] { return var_ref(v, loc); }, v->ty, args, init, loc);
+        // an object under construction is not yet const: drop all three markers while it is filled
+        Type* declared = v->ty;
+        auto cv = v->cv;
+        bool was_const = v->is_const;
+        v->is_const = false;
+        v->ty = Types::unqual(declared);
+        v->cv = cv & ~Var::obj_const;
+        Expr* built = vector_init_at([&] { return var_ref(v, loc); }, v->ty, args, init, loc);
+        v->ty = declared;
+        v->cv = cv;
+        v->is_const = was_const;
+        return built;
     }
     template <class Ref> Expr* vector_init_at(Ref vref, Type* vt, Vec<Expr*>& args, Expr* init, SrcLoc loc) {
         Expr* ve = vref();

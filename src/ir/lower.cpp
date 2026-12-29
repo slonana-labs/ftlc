@@ -1467,11 +1467,16 @@ class Lowerer {
         const i32* so = slot_of.data();
         for (usize i = 0; i < order.size(); ++i)
             for (Inst* x : order[i]->insts)
-                for (Inst* o : x->ops)
+                for (Inst* o : x->ops) {
+                    if (!o || u32(o->id) >= u32(f_->next_id)) {  // unexpected operand: keep every zeroing at entry
+                        fill_block.assign(vs.size(), entry);
+                        return;
+                    }
                     if (i32 k = so[o->id]; k >= 0) {
                         i32& dk = d[k];
                         dk = dk < 0 ? i32(i) : meet(dk, i32(i));
                     }
+                }
         for (usize k = 0; k < vs.size(); ++k) {
             i32 dk = d[k];
             if (dk < 0) continue;
