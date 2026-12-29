@@ -262,7 +262,7 @@ struct Compiler {
                 return "([&]() -> __cl::V { __cl::V c = " + expr(place.list[1], scope) + "; __cl::V x = " + value
                        + "; if (!__cl::is(c, __cl::T::Cons)) __cl::die(\"setf of a non-cons\"); c.p->"
                        + (h.is("car") || h.is("first") ? "car" : "cdr") + " = x; return x; }())";
-            if (h.is("gethash") && place.list.size() == 3)
+            if (h.is("gethash") && (place.list.size() == 3 || place.list.size() == 4))
                 return "([&]() -> __cl::V { __cl::Args k = " + args(place.list, 1, scope)
                        + "; return __cl::puthash(k[0], k[1], " + value + "); }())";
         }

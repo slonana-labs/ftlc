@@ -1,0 +1,7 @@
+----
+notional=100
+gcd=21 hex=ff
+ratio=2.333 whole=2
+ok
+----
+from C++: 21 6

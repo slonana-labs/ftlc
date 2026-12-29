@@ -54,6 +54,244 @@ overflow; there are no
 bignums or ratios. Memory is reference counted: a cycle leaks, and a very long list can overflow the stack
 when freed.
 
+### Calling rules
+
+| | D | HolyC | Common Lisp |
+|---|---|---|---|
+| Import | `__import("x.d")` | `__import("x.hc")` | `__import("x.lisp")` |
+| Runs the file | `x_main()` is D's `main` | `x_main()` runs the top-level statements | `x_main()` runs the top-level forms |
+| A function from C++ | by its name | by its name | `f_name({args})`; other characters become `_` and two hex digits, so `make-account` is `f_make_2daccount` |
+| Values | `long` is `long long`, `string` is `std::string`, `T[]` is `__d::Array<T>` | `I64` is `long long`, a class is a struct | `__cl::V`; `__cl::num(5)` makes one, `__cl::integer(v)` reads one |
+
+Globals in HolyC and Lisp get their values when `x_main()` runs, so call it before the functions that read them.
+
+Build once, then compile any file with it:
+
+```sh
+sh plugins/build.sh                       # writes ./ftlc-plugins
+./ftlc-plugins app.cpp -o app && ./app    # app.cpp contains the __import
+```
+
+### D example
+
+`guide_d.d`:
+
+```d
+module guide_d;
+import std.stdio;
+
+struct Account {
+    string owner;
+    long balance;
+    bool pay(ref Account to, long amount) {
+        if (amount > balance) return false;
+        balance -= amount;
+        to.balance += amount;
+        return true;
+    }
+}
+
+enum Side { buy, sell }
+
+long total(in long[] xs) {
+    long sum = 0;
+    foreach (x; xs) sum += x;
+    return sum;
+}
+
+void report() {
+    auto alice = Account("alice", 100);
+    auto bob = Account("bob", 5);
+    writeln(alice.pay(bob, 30), " ", alice.balance, " ", bob.balance);
+    writeln(alice.pay(bob, 500), " ", alice.balance);
+
+    long[] fills = [10, 20, 30, 40];
+    long[] middle = fills[1 .. $ - 1];
+    middle[0] = 25;                      // a slice shares the elements
+    writeln(fills, " ", middle, " ", total(fills));
+
+    int[string] seen;
+    foreach (word; ["a", "b", "a", "a"]) seen[word]++;
+    foreach (word, count; seen) write(word, "=", count, " ");
+    writeln();
+
+    writefln("%s %d | %-6s| %08.3f", Side.sell, Side.sell, "ftlc", 3.14159);
+}
+```
+
+The C++ file that uses it, `guide_d.cpp`:
+
+```cpp
+#include <cstdio>
+__import("guide_d.d");
+
+int main() {
+    report();                                       // a D function
+    Account a{"carol", 50}, b{"dan", 0};            // a D struct
+    a.pay(b, 20);
+    std::printf("from C++: %lld %lld\n", a.balance, b.balance);
+    __d::Array<long long> xs;                       // a D slice
+    xs.push(1), xs.push(2);
+    std::printf("total %lld\n", total(xs));
+}
+```
+
+Output:
+
+```text
+true 70 35
+false 70
+[10, 25, 30, 40] [25, 30] 105
+a=3 b=1 
+sell 1 | ftlc  | 0003.142
+from C++: 30 20
+total 3
+```
+
+### HolyC example
+
+`guide_hc.hc`:
+
+```c
+class Order
+{
+  I64 price, qty;
+};
+
+I64 Notional(Order *o)
+{
+  return o->price * o->qty;
+}
+
+U0 Line()
+{
+  "----\n";
+}
+
+I64 Gcd(I64 a, I64 b)
+{
+  while (b) {
+    I64 t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+// everything outside a function runs when guide_hc_main() is called
+Order o;
+o.price = 25;
+o.qty = 4;
+Line;                          // a call without parentheses
+"notional=%d\n", Notional(&o); // a bare string prints
+"gcd=%d hex=%x\n", Gcd(1071, 462), 255;
+F64 ratio = 7.0 / 3;
+"ratio=%.3f whole=%d\n", ratio, ratio(I64); // postfix cast
+'ok';
+'\n';
+Line;
+```
+
+The C++ file that uses it, `guide_hc.cpp`:
+
+```cpp
+#include <cstdio>
+__import("guide_hc.hc");
+
+int main() {
+    guide_hc_main();                       // the top-level statements
+    Order o;                               // a HolyC class
+    o.price = 3, o.qty = 7;
+    std::printf("from C++: %lld %lld\n", Notional(&o), Gcd(48, 18));
+}
+```
+
+Output:
+
+```text
+----
+notional=100
+gcd=21 hex=ff
+ratio=2.333 whole=2
+ok
+----
+from C++: 21 6
+```
+
+### Common Lisp example
+
+`guide_lisp.lisp`:
+
+```lisp
+(defparameter *fee-bps* 30)
+
+(defun fee (amount)
+  (floor (* amount *fee-bps*) 10000))
+
+(defun make-account (balance)
+  ;; returns a closure: (funcall acct (quote deposit) 5)
+  (lambda (op &rest args)
+    (cond ((eq op 'deposit) (incf balance (first args)))
+          ((eq op 'withdraw) (if (> (first args) balance)
+                                 'insufficient
+                                 (decf balance (first args))))
+          (t balance))))
+
+(defun report ()
+  (let ((acct (make-account 1000)))
+    (format t "~a ~a ~a~%" (funcall acct 'deposit 500) (funcall acct 'withdraw 9999) (funcall acct 'balance)))
+  (let* ((amounts (list 10000 250000 999))
+         (fees (mapcar #'fee amounts)))
+    (format t "fees ~a total ~a~%" fees (reduce #'+ fees)))
+  (let ((counts (make-hash-table)))
+    (dolist (w '(a b a a))
+      (incf (gethash w counts 0)))
+    (format t "a=~a b=~a~%" (gethash 'a counts) (gethash 'b counts)))
+  (format t "~a~%" (loop for i from 1 to 10 when (evenp i) collect (* i i))))
+```
+
+The C++ file that uses it, `guide_lisp.cpp`:
+
+```cpp
+#include <cstdio>
+__import("guide_lisp.lisp");
+
+int main() {
+    guide_lisp_main();                         // top-level forms: here only definitions
+    f_report({});                              // a Lisp function takes a list of values
+    __cl::V r = f_fee({__cl::num(123456)});
+    std::printf("from C++: %lld\n", __cl::integer(r));
+}
+```
+
+Output:
+
+```text
+1500 INSUFFICIENT 1500
+fees (30 750 2) total 782
+a=3 b=1
+(4 16 36 64 100)
+from C++: 370
+```
+
+### When something is not supported
+
+The build stops at the line in your source file. For `if (5 < i < 10)` in `range.hc`:
+
+```text
+range.hc:2:11: error: HolyC chained comparisons are not supported: write a && b
+  2 │ if (5 < i < 10) "in range\n";
+    │           ^
+    note: in expansion of provider from plugin holyc
+  1 │ __import("range.hc");
+    │          ----------
+
+1 error
+```
+
+To see the C++ a file turns into, compile with `--plugin-trace`. The examples above are in `tests/plugins/`
+and run with the other plugin tests.
+
 ## data: JSON, CSV and TOML
 
 `__load("file")` fills a variable from a data file while compiling. The file is found like `#include "file"`

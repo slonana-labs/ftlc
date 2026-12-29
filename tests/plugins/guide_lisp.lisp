@@ -1,0 +1,25 @@
+(defparameter *fee-bps* 30)
+
+(defun fee (amount)
+  (floor (* amount *fee-bps*) 10000))
+
+(defun make-account (balance)
+  ;; returns a closure: (funcall acct (quote deposit) 5)
+  (lambda (op &rest args)
+    (cond ((eq op 'deposit) (incf balance (first args)))
+          ((eq op 'withdraw) (if (> (first args) balance)
+                                 'insufficient
+                                 (decf balance (first args))))
+          (t balance))))
+
+(defun report ()
+  (let ((acct (make-account 1000)))
+    (format t "~a ~a ~a~%" (funcall acct 'deposit 500) (funcall acct 'withdraw 9999) (funcall acct 'balance)))
+  (let* ((amounts (list 10000 250000 999))
+         (fees (mapcar #'fee amounts)))
+    (format t "fees ~a total ~a~%" fees (reduce #'+ fees)))
+  (let ((counts (make-hash-table)))
+    (dolist (w '(a b a a))
+      (incf (gethash w counts 0)))
+    (format t "a=~a b=~a~%" (gethash 'a counts) (gethash 'b counts)))
+  (format t "~a~%" (loop for i from 1 to 10 when (evenp i) collect (* i i))))
