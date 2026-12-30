@@ -30,6 +30,8 @@ toml, sql, re, si, soa, layout) when it is missing: leave some out, or add your 
 
 ## D, HolyC, Common Lisp, Prolog and Smalltalk (experimental)
 
+Complete programs where C++ calls each language: [examples/languages](../examples/languages/README.md).
+
 **Experimental.** These translators are new, and reviews have found programs that built and gave wrong results.
 Do not rely on them for anything that matters; check the output against the real language.
 
@@ -88,7 +90,7 @@ when freed.
 | Values | `long` is `long long`, `string` is `std::string`, `T[]` is `__d::Array<T>` | `I64` is `long long`, a class is a struct | `__cl::V`; `__cl::num(5)` makes one, `__cl::integer(v)` reads one |
 
 Globals in HolyC and Lisp get their values when `x_main()` runs, so call it before the functions that read them.
-A `.pl` or `.st` file gives C++ only `x_main()`: its predicates and classes are not callable from C++.
+After `x_main()`, C++ can query Prolog with `__pl::query` and send Smalltalk messages with `__st::send`.
 
 Build once, then compile any file with it:
 

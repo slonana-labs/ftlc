@@ -1,0 +1,4 @@
+AAPL  trades=4 volume=1850 vwap=190.02 range=18990..19025
+MSFT  trades=2 volume=120 vwap=415.79 range=41550..41600
+NVDA  trades=1 volume=300 vwap=138.20 range=13820..13820
+large: AAPL 1500 x 19000

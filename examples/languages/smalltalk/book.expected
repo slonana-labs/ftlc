@@ -1,0 +1,6 @@
+order 5 fills 5 @ 103 against order 2
+order 5 fills 4 @ 103 against order 3
+order 6 fills 3 @ 103 against order 3
+order 6 fills 10 @ 105 against order 1
+order 7 fills 4 @ 110 against order 6
+best bid 110, best ask 0

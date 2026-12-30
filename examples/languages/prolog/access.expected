@@ -1,0 +1,6 @@
+ann  deploy   allow via(admin)
+ben  deploy   deny  needs(admin)
+ben  read     allow via(viewer)
+cho  restart  deny  needs(operator)
+dee  read     deny  account is suspended
+may restart: ann ben

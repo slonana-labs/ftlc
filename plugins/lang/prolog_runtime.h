@@ -924,6 +924,27 @@ inline void directive(Term* goal, int vars) {
   trail().resize(mark);
   arena().block = block, arena().used = used;
 }
+// For C++: every solution of name(args...), after x_main() has loaded the clauses. nullptr marks an unknown;
+// each row holds all the arguments of one solution as text.
+inline std::vector<std::vector<std::string>> query(const std::string& name, std::vector<Term*> args = {}) {
+  Engine& e = engine();
+  unsigned long block = arena().block, used = arena().used, mark = trail().size();
+  for (Term*& a : args)
+    if (!a) a = var();
+  Term* goal = args.empty() ? atom(name) : mk(name, args);
+  Term* rows = var();
+  Term* row = args.empty() ? atom("row") : mk("row", args);
+  std::vector<std::vector<std::string>> out;
+  if (e.solve(mk("findall", {row, goal, rows})))
+    for (Term* r : to_vector(rows)) {
+      r = deref(r);
+      out.emplace_back();
+      for (int k = 0; r->tag == CMP && k < r->n; ++k) out.back().push_back(text_of(r->args[k]));
+    }
+  while (trail().size() > mark) { trail().back()->ref = trail().back(); trail().pop_back(); }
+  arena().block = block, arena().used = used;
+  return out;
+}
 inline Term* arg(long long i) { Term* a = node(ARG, true); a->i = i; return a; }
 }
 )ftlc";
