@@ -290,16 +290,38 @@ inline V gt(const V& a, const V& b) { return a.t == INT && b.t == INT ? boolean(
 inline V le(const V& a, const V& b) { return a.t == INT && b.t == INT ? boolean(a.i <= b.i) : numeric(a) ? boolean(!less(b, a)) : send(a, "<=", {b}); }
 inline V ge(const V& a, const V& b) { return a.t == INT && b.t == INT ? boolean(a.i >= b.i) : numeric(a) ? boolean(!less(a, b)) : send(a, ">=", {b}); }
 
+// stays in bounds whatever the program's comparison answers, unlike std::stable_sort
+template <class Vec, class Less> void merge_sort(Vec& v, const Less& less) {
+  Vec out = v;
+  for (unsigned long w = 1; w < v.size(); w *= 2) {
+    for (unsigned long lo = 0; lo < v.size(); lo += 2 * w) {
+      unsigned long mid = std::min(lo + w, (unsigned long)v.size()), hi = std::min(lo + 2 * w, (unsigned long)v.size());
+      unsigned long a = lo, b = mid, k = lo;
+      while (a < mid && b < hi) out[k++] = less(v[b], v[a]) ? v[b++] : v[a++];
+      while (a < mid) out[k++] = v[a++];
+      while (b < hi) out[k++] = v[b++];
+    }
+    v.swap(out);
+  }
+}
 inline V collection(T t, const Args& a) { V v = make(t); v.p->items = a; return v; }
-inline void reorder(const V& v) { std::stable_sort(v.p->items.begin(), v.p->items.end(), v.p->order); }
+// a sort block may change the collection, so work on a copy and then put it back
+inline void reorder(const V& v) {
+  Args items = v.p->items;
+  merge_sort(items, v.p->order);
+  if (items.size() != v.p->items.size()) fail("the collection changed while it was being sorted");
+  v.p->items = items;
+}
 inline void insert(const V& v, const V& x) {
   if (v.t == SET) {
     for (const V& y : v.p->items) if (equal(x, y)) return;
   }
   if (v.t == SORTED) {
-    auto at = v.p->items.begin();
-    while (at != v.p->items.end() && !v.p->order(x, *at)) ++at;
-    v.p->items.insert(at, x);
+    const Args items = v.p->items;
+    unsigned long at = 0;
+    while (at < items.size() && !v.p->order(x, items[at])) ++at;
+    if (items.size() != v.p->items.size()) fail("the collection changed while it was being sorted");
+    v.p->items.insert(v.p->items.begin() + at, x);
   } else {
     v.p->items.push_back(x);
   }

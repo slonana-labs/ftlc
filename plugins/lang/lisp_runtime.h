@@ -323,10 +323,24 @@ inline V keep(const Args& a, bool want) {
 inline V remove_if(const Args& a) { return keep(a, false); }
 inline V remove_if_not(const Args& a) { return keep(a, true); }
 inline V find_if(const Args& a) { arity(a, 2, 2); for (const V& v : items(a[1])) if (truth(call(a[0], {v}))) return v; return nil(); }
+// stays in bounds whatever the program's comparison answers, unlike std::stable_sort
+template <class Vec, class Less> void merge_sort(Vec& v, const Less& less) {
+  Vec out = v;
+  for (unsigned long w = 1; w < v.size(); w *= 2) {
+    for (unsigned long lo = 0; lo < v.size(); lo += 2 * w) {
+      unsigned long mid = std::min(lo + w, (unsigned long)v.size()), hi = std::min(lo + 2 * w, (unsigned long)v.size());
+      unsigned long a = lo, b = mid, k = lo;
+      while (a < mid && b < hi) out[k++] = less(v[b], v[a]) ? v[b++] : v[a++];
+      while (a < mid) out[k++] = v[a++];
+      while (b < hi) out[k++] = v[b++];
+    }
+    v.swap(out);
+  }
+}
 inline V sort(const Args& a) {
   arity(a, 2, 2);
   Args l = items(a[0]);
-  std::stable_sort(l.begin(), l.end(), [&](const V& x, const V& y) { return truth(call(a[1], {x, y})); });
+  merge_sort(l, [&](const V& x, const V& y) { return truth(call(a[1], {x, y})); });
   return list_of(l);
 }
 

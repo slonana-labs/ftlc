@@ -540,6 +540,8 @@ struct Engine {
   Goals* go = nullptr;
 
   Goals* then(Term* g, Goals* next, unsigned long cut) { return new (arena().get(sizeof(Goals))) Goals{g, next, cut}; }
+  // goals only the solver may run are marked: no program term has i set on an atom or compound
+  static Term* own(Term* t) { t->i = 1; return t; }
   Choice& push(Kind k, Goals* goals, unsigned long cut) {
     if (stack.size() > 3000000) die("too many choice points");
     stack.push_back({k, goals, trail().size(), arena().block, arena().used, cut});
@@ -671,7 +673,7 @@ inline bool Engine::step(Term* g, Goals* next, unsigned long cut) {
     if (f == "!") { cut_to(cut); return true; }
     if (f == "nl") { std::putchar('\n'); return true; }
     if (f == "halt") { std::fflush(stdout); std::exit(0); }
-    if (f == "$popcatch") {
+    if (f == "$popcatch" && g->i == 1) {
       for (unsigned long k = stack.size(); k-- > 0;)
         if (stack[k].kind == CATCH && stack[k].live) {
           if (k + 1 == stack.size()) stack.pop_back();
@@ -710,7 +712,7 @@ inline bool Engine::step(Term* g, Goals* next, unsigned long cut) {
   if (f == "catch" && n == 3) {
     Choice& c = push(CATCH, next, cut);
     c.catcher = a[1], c.recovery = a[2];
-    go = then(a[0], then(atom("$popcatch"), next, cut), height + 1);
+    go = then(a[0], then(own(atom("$popcatch")), next, cut), height + 1);
     return true;
   }
   if (f == "throw" && n == 1) {
@@ -720,17 +722,17 @@ inline bool Engine::step(Term* g, Goals* next, unsigned long cut) {
   if (f == "findall" && n == 3) {
     found.emplace_back();
     Term* index = num((long long)found.size() - 1);
-    push(ALT, then(mk("$found", {index, a[2]}), next, cut), 0);
-    go = then(a[1], then(mk("$collect", {index, a[0]}), then(atom("fail"), nullptr, 0), height + 1), height + 1);
+    push(ALT, then(own(mk("$found", {index, a[2]})), next, cut), 0);
+    go = then(a[1], then(own(mk("$collect", {index, a[0]})), then(atom("fail"), nullptr, 0), height + 1), height + 1);
     return true;
   }
-  if (f == "$collect") {
+  if (f == "$collect" && g->i == 1) {
     std::vector<Term*> seen;
     Term* k = keep(a[1], seen);
     found[deref(a[0])->i].push_back({k, seen.size()});
     return true;
   }
-  if (f == "$found") {
+  if (f == "$found" && g->i == 1) {
     auto kept = std::move(found[deref(a[0])->i]);
     found.resize(deref(a[0])->i);
     std::vector<Term*> out;

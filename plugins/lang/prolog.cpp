@@ -386,6 +386,12 @@ struct Unit {
         if (!known(k)) defined.push_back(k);
     }
     // names the program will assert are known
+    // `name/arity` of a dynamic declaration: a plain name and a small number, or -1
+    static int arity_of(const P& d) {
+        if (!d.is("/", 2) || d.args[0].kind != Kind::Atom || d.args[1].kind != Kind::Int || d.args[1].name.size() > 4) return -1;
+        int n = std::atoi(d.args[1].name.c_str());
+        return n >= 0 && n <= 1000 ? n : -1;
+    }
     void asserted(const P& g) {
         if ((g.is("assert", 1) || g.is("asserta", 1) || g.is("assertz", 1) || g.is("retract", 1) || g.is("retractall", 1))) {
             const P& c = g.args[0];
@@ -459,8 +465,8 @@ void provide(const FileIn& in, Out& out) {
         const P& t = c.term;
         if (t.is(":-", 1)) {
             const P& d = t.args[0];
-            if (d.is("dynamic", 1) && d.args[0].is("/", 2))
-                u.define({Kind::Comp, d.args[0].args[0].name, d.at, Vec<P>(usize(std::atoi(d.args[0].args[1].name.c_str())), P{Kind::Atom, "_", d.at, {}})});
+            if (d.is("dynamic", 1) && Unit::arity_of(d.args[0]) >= 0)
+                u.define({Kind::Comp, d.args[0].args[0].name, d.at, Vec<P>(usize(Unit::arity_of(d.args[0])), P{Kind::Atom, "_", d.at, {}})});
             u.asserted(d);
             continue;
         }
@@ -493,8 +499,8 @@ void provide(const FileIn& in, Out& out) {
         if (t.is(":-", 1)) {
             const P& d = t.args[0];
             if (d.is("dynamic", 1)) {
-                if (!d.args[0].is("/", 2)) return u.fail(d.at, "write one `:- dynamic name/arity.` at a time");
-                run += "__pl::database()[{__pl::intern(" + quoted(d.args[0].args[0].name) + "), " + d.args[0].args[1].name + "}];\n";
+                if (Unit::arity_of(d.args[0]) < 0) return u.fail(d.at, "write one `:- dynamic name/arity.` at a time");
+                run += "__pl::database()[{__pl::intern(" + quoted(d.args[0].args[0].name) + "), " + std::to_string(Unit::arity_of(d.args[0])) + "}];\n";
             } else if (d.is("initialization", 1) || d.is("initialization", 2)) {
                 u.check(d.args[0]);
                 last += "__pl::directive(" + code(d.args[0]) + ", " + n + ");\n";
