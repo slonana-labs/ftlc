@@ -1,0 +1,24 @@
+2
+[pos,neg,zero]
+found(2)
+[1-[],2-[1],3-[1,2]]
+caught(x)
+caught(after)
+no_nine
+new(a)
+new(b)
+[a,b]
+[]
+looped
+f(1,"two",1)
+1-fresh
+[p,q,r]
+[q,p,r,[r,q,p]]
+[b,c]/[a,c]
+6-9
+[xyz,3,42,3.5]
+done
+a:-b;c->d
+[- - 1,- - 1,1- -1,2*(3+4),2*3+4,f((a,b)),f(:-),(-)-(-)]
+"a string"
+['A','b c',[],',','|','it\'s','\n',{a,b},D]

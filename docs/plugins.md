@@ -25,17 +25,18 @@ is used like `ftlc`, and is as fast. The first run builds it twice: the first bu
 runtime code that the second one carries, as in [build from source](build.md). Set `FTLC` to build with an
 `ftlc` that is not on the `PATH`.
 
-`plugins/ftlc_plugins.inc` lists the plugins to build in. The script writes it with all eleven (dlang, holyc, lisp, json, csv,
+`plugins/ftlc_plugins.inc` lists the plugins to build in. The script writes it with all thirteen (dlang, holyc, lisp, prolog, smalltalk, json, csv,
 toml, sql, re, si, soa, layout) when it is missing: leave some out, or add your own, and run the script again.
 
-## D, HolyC and Common Lisp (experimental)
+## D, HolyC, Common Lisp, Prolog and Smalltalk (experimental)
 
 **Experimental.** These translators are new, and reviews have found programs that built and gave wrong results.
 Do not rely on them for anything that matters; check the output against the real language.
 
-`__import("file.d")`, `__import("file.hc")` and `__import("file.lisp")` translate a source file to C++ while
-compiling. `main` of a D file is called `file_main()`; top-level statements of a HolyC or Lisp file run when
-you call `file_main()`. Each covers a **subset** of its language. These are not the D, HolyC or Lisp compilers,
+`__import` of a `.d`, `.hc`, `.lisp`, `.pl` or `.st` file translates it to C++ while
+compiling. `main` of a D file is called `file_main()`; in the other languages `file_main()` runs the top-level
+statements (Prolog: loads the clauses and runs the directives). Each covers a **subset** of its language. These
+are not the real compilers or interpreters,
 and code they accept may still differ in the cases below. Examples: `tests/plugins/*_demo.*`; run all with
 `sh tests/plugins/run.sh ./ftlc-plugins <dir>`.
 
@@ -52,6 +53,22 @@ of stopping.
 casts, `Print`. No `asm`, exceptions, `lock`, `` ` ``, preprocessor or chained comparisons, and no mix of
 operators that HolyC orders differently from C without parentheses. Arithmetic on narrow types follows
 C++, not HolyC's 64-bit rule. There is no TempleOS library.
+
+**Prolog.** Clauses, directives and `:- initialization`, backtracking, cut, `->`, `\+`, `catch`/`throw`,
+`findall`, `assert`/`retract`, `format`, operators, and a small library (lists, `between`, `maplist`, `foldl`).
+The source is read while compiling, so syntax errors and calls to unknown predicates fail the build. No modules,
+`op/3`, grammar rules, `bagof`/`setof`, streams, big integers or garbage collector: a very long deterministic
+recursion stops with "out of memory". Differences: variable names print differently, `'[]'` and `[]` are the
+same atom, `retract` removes the first match only, and a failing directive or uncaught error stops the program
+or warns on stderr in fewer words.
+
+**Smalltalk.** Classes with inheritance, instance variables and class methods, blocks, non-local return,
+cascades, `printOn:`, `on:do:`, `ensure:`, and `Array`, `OrderedCollection`, `SortedCollection`, `Set`,
+`Dictionary`, `Interval`, `String` and `Transcript`. A message that nothing answers fails the build. No fractions
+(an inexact `/` stops), large integers, class variables, streams on collections, or extending built-in classes.
+Differences: `Dictionary` and `Set` iterate in another order than `gst`, an uncaught error ends the program
+(`gst` prints a trace and continues), and an error object answers only `messageText` and `return:`. As in
+`gst`, closures made inside `to:do:` share the loop variable.
 
 **Common Lisp.** `defun` with `&optional` and `&rest`, `defvar`, closures, `let`, `setf`, `if`, `cond`, `case`,
 `do`, `dotimes`, `dolist`, arrays (`make-array`, `aref`), single floats, simple
@@ -71,6 +88,7 @@ when freed.
 | Values | `long` is `long long`, `string` is `std::string`, `T[]` is `__d::Array<T>` | `I64` is `long long`, a class is a struct | `__cl::V`; `__cl::num(5)` makes one, `__cl::integer(v)` reads one |
 
 Globals in HolyC and Lisp get their values when `x_main()` runs, so call it before the functions that read them.
+A `.pl` or `.st` file gives C++ only `x_main()`: its predicates and classes are not callable from C++.
 
 Build once, then compile any file with it:
 
@@ -280,6 +298,100 @@ a=3 b=1
 (4 16 36 64 100)
 from C++: 370
 ```
+
+### Prolog example
+
+`guide_pl.pl`:
+
+```prolog
+% who can reach whom, and by which route
+edge(home, station, 4).
+edge(home, park, 2).
+edge(park, station, 1).
+edge(station, office, 5).
+edge(park, office, 9).
+
+route(From, To, Route, Cost) :- walk(From, To, [From], Rev, Cost), reverse(Rev, Route).
+
+walk(To, To, Seen, Seen, 0).
+walk(From, To, Seen, Route, Cost) :-
+    edge(From, Next, C),
+    \+ member(Next, Seen),
+    walk(Next, To, [Next|Seen], Route, Rest),
+    Cost is C + Rest.
+
+cheapest(From, To) :-
+    findall(C-R, route(From, To, R, C), All),
+    msort(All, [Cost-Route|_]),
+    format("~w -> ~w: ~w, cost ~d~n", [From, To, Route, Cost]).
+
+:- cheapest(home, office).
+:- forall(route(home, office, R, C), (write(C-R), nl)).
+```
+
+The C++ file that uses it:
+
+```cpp
+__import("guide_pl.pl");
+int main() { guide_pl_main(); }
+```
+
+It prints what SWI-Prolog prints:
+
+```
+home -> office: [home,park,station,office], cost 8
+9-[home,station,office]
+8-[home,park,station,office]
+11-[home,park,office]
+```
+
+### Smalltalk example
+
+The syntax is GNU Smalltalk's bracket form. `guide_st.st`:
+
+```smalltalk
+"a bank of accounts: classes, inheritance and blocks"
+Object subclass: Account [
+    | balance |
+    Account class >> new [ ^super new init ]
+    init [ balance := 0 ]
+    balance [ ^balance ]
+    deposit: amount [ balance := balance + amount ]
+    withdraw: amount [
+        amount > balance ifTrue: [ ^self error: 'not enough money' ].
+        balance := balance - amount
+    ]
+    printOn: aStream [ aStream nextPutAll: 'balance '; print: balance ]
+]
+Account subclass: Savings [
+    addInterest [ self deposit: balance // 20 ]
+]
+| accounts |
+accounts := OrderedCollection new.
+accounts add: (Account new deposit: 100; yourself).
+accounts add: (Savings new deposit: 1000; yourself).
+accounts do: [ :each | each printNl ].
+(accounts at: 2) addInterest.
+(accounts inject: 0 into: [ :sum :each | sum + each balance ]) printNl.
+([ (accounts at: 1) withdraw: 500 ] on: Error do: [ :e | e messageText ]) displayNl.
+((accounts collect: [ :each | each balance ]) asSortedCollection: [ :a :b | a > b ]) printNl.
+```
+
+```cpp
+__import("guide_st.st");
+int main() { guide_st_main(); }
+```
+
+It prints what `gst` prints:
+
+```
+balance 100
+balance 1000
+1150
+not enough money
+SortedCollection (1050 100 )
+```
+
 
 ### Three languages in one program
 

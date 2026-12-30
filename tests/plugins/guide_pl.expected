@@ -1,0 +1,4 @@
+home -> office: [home,park,station,office], cost 8
+9-[home,station,office]
+8-[home,park,station,office]
+11-[home,park,office]

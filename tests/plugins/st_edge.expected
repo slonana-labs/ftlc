@@ -1,0 +1,32 @@
+5
+nil
+'fell through'
+300
+2
+14
+14
+14
+6
+cleanup
+42
+4
+OrderedCollection (1 4 7 10 )
+Interval(1 4 ... 10)
+Interval(5 4 ... 1)
+Interval()
+Interval(1 2 3)
+OrderedCollection ()
+(1 2 3 4 )
+(2 3 )
+(2 1 3 )
+9
+6
+1048576
+5
+2.5
+100.0
+7
+3.5
+true
+was nil
+4

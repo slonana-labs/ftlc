@@ -18,7 +18,8 @@ case $(uname -s)-$(uname -m) in
 esac
 sha256() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -c1-64; }
 [ -f plugins/ftlc_plugins.inc ] || printf '#include "%s"\n' data/json.cpp data/csv.cpp data/toml.cpp sql/sql.cpp \
-    regex/re.cpp si/si.cpp soa/soa.cpp layout/layout.cpp lang/d.cpp lang/holyc.cpp lang/lisp.cpp > plugins/ftlc_plugins.inc
+    regex/re.cpp si/si.cpp soa/soa.cpp layout/layout.cpp lang/d.cpp lang/holyc.cpp lang/lisp.cpp \
+    lang/prolog.cpp lang/smalltalk.cpp > plugins/ftlc_plugins.inc
 
 # The generated sources, as in docs/build.md.
 mkdir -p build/gen
