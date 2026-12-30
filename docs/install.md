@@ -1,6 +1,12 @@
 # Install, upgrade, remove
 
-Each release's files are under `https://rysana.com/ftlc/releases/<version>/`. Or [build from source](build.md).
+For the Slonana fork, use the [fork's releases](https://github.com/slonana-labs/ftlc/releases)
+or [build from source](build.md). The [security audit](security-audit/README.md) lists the
+verified hashes and explains what the installers change.
+
+The `ftlc.sh` commands below install upstream FTLC from Rysana and can replace a compiler
+in the selected directory. The installed compiler determines which releases `ftlc upgrade` uses.
+Upstream files are under `https://rysana.com/ftlc/releases/<version>/`.
 
 The release has binaries for x86-64 (2013+) Linux and, experimental, arm64 Linux, macOS on Apple silicon and x86-64 Windows,
 and FTLC as a [WebAssembly module](targets/wasm.md) (`ftlc-wasm64-wasi.wasm`, `ftlc-wasm32-wasi.wasm`: experimental; the

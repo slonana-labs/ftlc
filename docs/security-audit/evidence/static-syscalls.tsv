@@ -1,0 +1,59 @@
+system_call_or_role	direct_instruction_sites	known_calls_to_generic_wrapper	containing_functions	wrapper_callers
+arch_prctl	1	0	ELF startup	none
+clock_gettime	2	0	__ftl_clock_gettime, __ftl_getrandom32	none
+clone	2	0	__ftl_clone, __ftl_fork_signal	none
+close	8	0	opendir, close, realpath, __ftl_fclose, __ftl_above_std, __ftl_no_stream	none
+dup3	1	0	dup2	none
+execve	1	0	execve	none
+exit	2	0	__ftl_thread_exit	none
+exit_group	6	0	__ftl_exit, _exit, abort, __ftl_out_of_memory, __ftl_pure_virtual, __ftl_cpu_gate	none
+faccessat	1	0	access	none
+fchmod	1	0	fchmod	none
+fchmodat	1	0	chmod	none
+fcntl	4	0	__ftl_fbuf_write, __ftl_above_std, dup2, fcntl	none
+fstat	3	0	__ftl_fbuf_write, fstat, __ftl_fbuf_alloc	none
+fsync	1	0	fsync	none
+ftruncate	1	0	ftruncate	none
+futex	4	0	__ftl_futex_wake, __ftl_futex_wait, __ftl_futex_wait_ns, __ftl_thread_join	none
+generic wrapper	1	0	syscall	none
+getcpu	1	0	sched_getcpu	none
+getcwd	1	0	getcwd	none
+getdents64	1	0	readdir	none
+getpid	2	0	getpid, __ftl_pure_virtual	none
+getrandom	1	0	__ftl_getrandom32	none
+getrlimit	2	0	__ftl_vec_reservation, getrlimit	none
+gettid	3	0	raise, __ftl_thread_main, __ftl_gettid	none
+ioctl	3	0	__ftl_fbuf_write, __ftl_stdout_is_tty, isatty	none
+kill	2	0	kill, __ftl_pure_virtual	none
+lseek	9	0	__ftl_fd_write, __ftl_wseek, __ftl_wflush, __ftl_fsync_input, __ftl_stdin_fread, __ftl_frefill, __ftl_stream_open, lseek	none
+madvise	6	0	__ftl_huge, __ftl_free_slow, __ftl_purge_lists, __ftl_purge_list, __ftl_thread_create_stack, madvise	none
+mkdirat	1	0	mkdir	none
+mmap	5	0	__ftl_mmap_aligned, __ftl_mmap_raw, __ftl_put_fmt_real, mmap, __ftl_thread_create_stack	none
+mprotect	1	0	__ftl_thread_create_stack	none
+mremap	2	0	realloc	none
+munmap	11	0	__ftl_mmap_aligned, __ftl_run_carve, __ftl_own, __ftl_free_slow, __ftl_put_fmt_real, munmap, __ftl_thread_create_stack, __ftl_thread_exit, __ftl_stack_release	none
+newfstatat	3	0	stat, lstat, fstatat	none
+openat	4	0	opendir, open, realpath, fopen	none
+pidfd_open	0	1	none	Ftl::Run::spawn
+pipe2	1	0	pipe	none
+ppoll	1	0	poll	none
+prctl	1	0	prctl	none
+pread64	1	0	pread	none
+read	5	0	read, fread, __ftl_stdin_fread, __ftl_getc, __ftl_frefill	none
+readlinkat	2	0	realpath, readlink	none
+renameat2	1	1	rename	Ftl::write_output_file
+rt_sigaction	3	0	abort, __ftl_sig_set, sigaction	none
+rt_sigprocmask	5	0	abort, __ftl_thread_create_stack, __ftl_thread_main, sigprocmask	none
+rt_sigreturn	1	0	__ftl_sig_tramp	none
+sched_getaffinity	2	0	sched_getaffinity, __ftl_hw_threads	none
+sched_setaffinity	1	0	sched_setaffinity	none
+sched_yield	1	0	__ftl_spin_lock	none
+set_tid_address	1	0	__ftl_thread_exit	none
+setitimer	1	0	alarm	none
+sigaltstack	1	0	sigaltstack	none
+tgkill	1	0	raise	none
+uname	0	1	none	Ftl::Upgrade::main
+unlinkat	2	0	unlink, rmdir	none
+utimensat	1	0	utimensat	none
+wait4	1	0	waitpid	none
+write	10	0	__ftl_flush_raw, write, __ftl_fd_write, __ftl_write_fd, __ftl_err_puts, __ftl_out_of_memory, __ftl_heap_die, __ftl_pure_virtual, gate_say	none

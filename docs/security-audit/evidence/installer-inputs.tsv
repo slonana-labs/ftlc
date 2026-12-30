@@ -1,0 +1,5 @@
+item	request_start_utc	bytes	sha256	url	verification
+Bash installer	2026-12-30T03:19:57Z	4298	d6e3fd08ffcac04bcd73482700ce2f5e8c3775fca24a308379d0ddec26bad832	https://ftlc.sh/	same bytes under two user agents
+PowerShell installer	2026-12-30T03:19:57Z	3737	8acae861827b023678f2b49c7178fdb60bb7c61b57581eb6c2cd5c34f0e156e9	https://ftlc.sh/install.ps1	same bytes under two user agents
+Version	2026-12-30T03:20:11Z	6	ac3bf208eb88be6542e3fc750b511b112cf25bc40e46dca2a50819e43cf59096	https://rysana.com/ftlc/latest.txt	0.5.5
+Manifest	2026-12-30T03:20:18Z	502	e43b2415d9fb3df4ac99a8f8302a52b4595173e35a9ef28dd04bed734d2d9837	https://rysana.com/ftlc/releases/0.5.5/checksums.txt	identical to Git commit 04df8fc

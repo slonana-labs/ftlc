@@ -1,0 +1,12 @@
+synthetic_netrc_entry	mock_response	netrc_disabled	request_host_sequence	authorization_present_by_request	wget_exit_code
+unrelated.test	200	no	one.test	no	0
+one.test	200	no	one.test	no	0
+unrelated.test	401 Basic	no	one.test	no	6
+one.test	401 Basic	no	one.test -> one.test	no -> yes	0
+one.test	401 Basic	yes	one.test	no	6
+default	401 Basic	no	one.test	no	6
+one.test	302 then 200	no	one.test -> two.test	no -> no	0
+two.test	302 then 200	no	one.test -> two.test	no -> no	0
+one.test	302 then 401 Basic	no	one.test -> two.test	no -> no	6
+two.test	302 then 401 Basic	no	one.test -> two.test -> two.test	no -> no -> yes	0
+two.test	302 then 401 Basic	yes	one.test -> two.test	no -> no	6

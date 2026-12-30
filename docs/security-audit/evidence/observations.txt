@@ -1,0 +1,108 @@
+FTLC Linux x64 audit observations
+---------------------------------
+Revision 8c9dea233ec5f9d5642f45419d6001d66cbc5a98
+These are selected results from an isolated local test. All home files and credential values were synthetic.
+Process IDs, pointers and file contents have been omitted. The update fixtures used local data only.
+
+Downloader file access and denied network calls
+-----------------------------------------------
+GNU Wget 1.21.4 fallback via the real upgrade --check command
+newfstatat(AT_FDCWD</work>, "/work/home/.netrc", {st_mode=S_IFREG|0600, st_size=83, ...}, 0) = 0
+openat(AT_FDCWD</work>, "/work/home/.netrc", O_RDONLY) = 4</work/home/.netrc>
+read(4</work/home/.netrc>, ""..., 4096) = 83
+read(4</work/home/.netrc>, "", 4096) = 0
+close(4</work/home/.netrc>)      = 0
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = -1 EPERM (Operation not permitted)
+
+Same Wget URL with the additional --no-netrc option
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = -1 EPERM (Operation not permitted)
+
+curl 8.5.0 via upgrade --check
+socket(AF_INET6, SOCK_DGRAM, IPPROTO_IP) = -1 EPERM (Operation not permitted)
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = -1 EPERM (Operation not permitted)
+
+Offline release fixtures
+------------------------
+The test used a disposable copy. The valid case served the known compiler bytes.
+current exit=0 requests=1 replaced=no
+latestcheck exit=0 requests=2 replaced=no
+badversion exit=1 requests=1 replaced=no
+badsum exit=1 requests=3 replaced=no
+duplicate exit=1 requests=2 replaced=no
+valid exit=0 requests=3 replaced=yes
+6 offline update tests passed
+
+Randomness error handling in a compiled test
+--------------------------------------------
+Control
+random_device returned; entropy=32; repeated=no; rdrand_status=1; rdseed_status=1
+OS random source unavailable
+getrandom(<address>, 4, 0) = -1 EPERM (Operation not permitted)
+getrandom(<address>, 4, 0) = -1 EPERM (Operation not permitted)
+getrandom(<address>, 4, 0) = -1 EPERM (Operation not permitted)
+getrandom(<address>, 4, 0) = -1 EPERM (Operation not permitted)
+random_device returned; entropy=32; repeated=yes; rdrand_status=1; rdseed_status=1
+
+Files containing both synthetic source and command-line markers
+---------------------------------------------------------------
+With umask 022
+644 t/hello.o
+755 home/.cache/ftlc
+644 home/.cache/ftlc/r/<cache key>
+The parent directories of this test were private.
+
+Local profiler
+--------------
+open("/w/prof.bin", O_WRONLY|O_CREAT|O_TRUNC|O_APPEND|O_LARGEFILE, 0644) = -1 ENOENT (No such file or directory)
+open("/w/prof.bin", O_WRONLY|O_CREAT|O_TRUNC|O_APPEND|O_LARGEFILE, 0644) = 3
+With a writable scratch directory, the C++ test produced 384 bytes in records of 24 machine words each.
+
+Build and test results
+----------------------
+79dad062d64261e30b8091b3b95f06dd111bb378acfe54bae3d11ca86c7e9d3d  build/stage2
+79dad062d64261e30b8091b3b95f06dd111bb378acfe54bae3d11ca86c7e9d3d  build/stage3
+stage2 = stage3
+ftlc 0.5.5-slonana.4 (x64-linux)
+build/stage2: OK
+Comparison suite  pass=35 fail=0
+Plugin suite  pass 39 fail 0
+Six plugin examples built and ran.
+Every monitored bind in the comparison suite was a negative descriptor test.
+bind(-1, {sa_family=AF_UNSPEC, sa_data="\0\0\0\0\0\0\0\0\0\0\0\0\0\0"}, 16) = -1 EPERM (Operation not permitted)
+bind(-1, {sa_family=AF_UNSPEC, sa_data="\0\0\0\0\0\0\0\0\0\0\0\0\0\0"}, 16) = -1 EPERM (Operation not permitted)
+bind(-1, {sa_family=AF_UNSPEC, sa_data="\0\0\0\0\0\0\0\0\0\0\0\0\0\0"}, 16) = -1 EPERM (Operation not permitted)
+bind(-1, {sa_family=AF_UNSPEC, sa_data="\0\0\0\0\0\0\0\0\0\0\0\0\0\0"}, 16) = -1 EPERM (Operation not permitted)
+
+Direct checks of FTLC and generated programs
+--------------------------------------------
+Each result is a process exit code. The random source failure case returned success despite incorrect behavior.
+ftlc 0.5.5-slonana.4 (x64-linux)
+Hello FTLC audit
+four-help                 result=0 expected=0
+four-plugins              result=0 expected=0
+four-uphelp               result=0 expected=0
+four-syntax               result=0 expected=0
+four-bad                  result=1 expected=1
+four-preprocess           result=0 expected=0
+four-rsp                  result=0 expected=0
+four-hit                  result=0 expected=0
+four-stat                 result=0 expected=0
+four-link                 result=0 expected=0
+four-linked               result=0 expected=0
+four-cppresult            result=0 expected=0
+four-pie                  result=0 expected=0
+four-pieresult            result=0 expected=0
+four-asmlisting           result=0 expected=0
+four-run                  result=0 expected=0
+four-runhit               result=0 expected=0
+four-diffopt              result=0 expected=0
+four-pgo                  result=0 expected=0
+four-simple               result=0 expected=0
+four-randomcompile        result=0 expected=0
+four-random               result=0 expected=0
+four-randomfail           result=0 expected=0
+four-upcurl               result=1 expected=1
+four-upwget               result=1 expected=1
+four-uprsp                result=1 expected=1
+four-wgetcontrol          result=4 expected=4
+four-upinvalid            result=2 expected=2

@@ -1,0 +1,4 @@
+item	first_request_utc	url	http_hosts	bytes	sha256	verified_against
+slonana-latest	2026-12-30T03:26:20Z	https://github.com/slonana-labs/ftlc/releases/latest/download/latest.txt	github.com -> github.com -> release-assets.githubusercontent.com	16	404e0661e9bb89daada3dc22de2a267018b7a7901bcb1b0d6336f84fcaf5a864	version at 8c9dea2
+slonana-sums	2026-12-30T03:26:21Z	https://github.com/slonana-labs/ftlc/releases/download/0.5.5-slonana.4/checksums.txt	github.com -> release-assets.githubusercontent.com	81	aeab14bb5d1903960e938b5649d140c30202c671002e0964b7272565870d59ed	checksums.txt at 8c9dea2
+slonana-x64-linux	2026-12-30T03:26:22Z	https://github.com/slonana-labs/ftlc/releases/download/0.5.5-slonana.4/ftlc-x64-linux	github.com -> release-assets.githubusercontent.com	29566752	79dad062d64261e30b8091b3b95f06dd111bb378acfe54bae3d11ca86c7e9d3d	fork source rebuild and checked-in SHA-256

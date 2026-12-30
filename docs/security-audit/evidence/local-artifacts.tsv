@@ -1,0 +1,25 @@
+path	bytes	sha256	reproduced_byte_for_byte	source_or_observation	reported_version	sample_outputs_vs_audited_build	upgrade_check_initial_url_offline
+build/base/build/mkembed	143872	41215eded7d5b239d7f829a83c8722c3d117f66b3cceaf1238c7509696f0e776	yes	build/base/src, 98bb485 with two local edits	n/a	n/a	n/a
+build/base/build/mkimage	4770272	da051f4d5cbcc3622a783dfe46afd1053e82393700f33df855a9fe9a52b850b7	yes	build/base/src, 98bb485 with two local edits	n/a	n/a	n/a
+build/base/build/stage1	27604192	2e1579738199ac42bed6f06f17a55caa71b77f30dd2b62ecff2427ff0030f7eb	yes	build/base/src, 98bb485 with two local edits	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/iss/build/mkembed	146240	83ce5b55bcedeebe52112f285e676271d086df56fbe2b2d0fa721ea574503634	yes	47f23ac, own stage 1 as seed	n/a	n/a	n/a
+build/iss/build/mkimage	4933216	edf369bec45e6d5b828b435d67ab088abeb19359c40291413c2f51c58575effd	yes	47f23ac, own stage 1 as seed	n/a	n/a	n/a
+build/iss/build/stage1	28183840	a342dffacaaa737ed0aa77305d34b483f7d61648ab0ee659ee82d5c354fc28de	yes	47f23ac, own stage 1 as seed	0.5.5	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/mkembed	146176	5118054d1b20a6686caccacadbf9809f97c38416f4505f6b942678b567d8df2c	yes	19011ee	n/a	n/a	n/a
+build/mkimage	4930912	46263dc9ca1b2a13cc92765ffc360fb45944f4e8cf695bb68f2f6906391b43be	yes	19011ee	n/a	n/a	n/a
+build/seed/ftlc	28804576	34b5bee74a1f50a0aeea374d0bfaa38757973dea15dae98f3fb5132285d7d3f7	yes	7773ef1	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/self/build/mkembed	146240	83ce5b55bcedeebe52112f285e676271d086df56fbe2b2d0fa721ea574503634	yes	0e5f2e7, own stage 1 as seed	n/a	n/a	n/a
+build/self/build/mkimage	4930400	ef0baab6bef1a101fe0e1f50a1ebb06bee855e6611ef15066cf2a69a26db6263	yes	0e5f2e7, own stage 1 as seed	n/a	n/a	n/a
+build/self/build/stage1	28132064	f9b21303f253f1a3e23db01f28a7077b90f95d195d4f1f8407d374f6e2641e15	yes	0e5f2e7, own stage 1 as seed	0.5.5	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage-pgo	28903904	76980323f4f5c9e7e9b7780381fbbf40ad1255f80e89b30637a62d27a2a0937b	unverified	a09d16c source digest, training profile unavailable	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage1	28179424	a3bc2f366da36a3b4f809aff3eb96758be037b6730e831c927e1d452f6f868d0	yes	19011ee	0.5.5-slonana.2	all 3 identical	https://github.com/slonana-labs/ftlc/releases/latest/download/latest.txt
+build/stage1-prof	161794672	8e3436a64df8db59d68be2cbb76701ad3e9f079025fd79fd2a34a0c27233651a	unverified	075b81f source digest, includes local CPU sampler	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage1-zig	161791064	307cb1edc8ec84b25ed80230871fb79c4c0b166025537a9a12e50c872caf1e48	unverified	075b81f source digest, separate toolchain	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage1.thp	27604000	cca0574d3c9048b0396ecd6ff4674b414de3746cace253ece602a6a093b002bc	yes	98bb485	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage1g	32314688	cd79ec270704f8fb1d056fe898276d93f3bf0158946d8b089aa385f7b64c6f6c	yes	83836c2 plus the local diagnostic in build/zp.txt	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage1o	32314080	8e5fe7cf09d8e34656ad30f2f542a89e4c1286dca2e5f1228385123517409606	yes	075b81f, debug output	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/stage2	28821408	899c4f78a095c7462807861dd40b30b4e3fdbb54cc8c1a955854e85bc65e1421	yes	a09d16c	0.5.4	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/up055/build/mkembed	146176	5118054d1b20a6686caccacadbf9809f97c38416f4505f6b942678b567d8df2c	yes	04df8fc	n/a	n/a	n/a
+build/up055/build/mkimage	4913184	9a9d79ebdec475b78c3d69974ff1b1183721ded1be9c72687f15a7538974fbb4	yes	04df8fc	n/a	n/a	n/a
+build/up055/build/stage1	27954400	9994f5b29c8054d3bc2e86cc8a9bc42eff377b7710744766ab83e23703863fea	yes	04df8fc	0.5.5	all 3 identical	https://rysana.com/ftlc/latest.txt
+build/x.bin	960	bbcc32a87b56f53397ae7c4933f92c4589df978a350dba136f43d3d8b3263346	unverified	960-byte local example, returns 1, startup and exit inspected	n/a	n/a	n/a

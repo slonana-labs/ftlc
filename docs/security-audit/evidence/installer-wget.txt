@@ -1,0 +1,12 @@
+GNU Wget 1.21.4 in a disposable, offline Linux sandbox
+Same HTTPS version URL and metadata options as the Bash fallback in both runs.
+The second run added --no-netrc. The only .netrc record was fake and belonged to example.invalid.
+Selected calls are shown with process IDs and file contents omitted. Neither run sent network traffic.
+
+original exit=4
+openat(AT_FDCWD</work>, "/work/home/.netrc", O_RDONLY) = 4</work/home/.netrc>
+read(4</work/home/.netrc>, ""..., 4096) = 70
+read(4</work/home/.netrc>, "", 4096) = 0
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = -1 EPERM (Operation not permitted)
+skip-netrc exit=4
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = -1 EPERM (Operation not permitted)

@@ -1,0 +1,199 @@
+scope	test	entry	INET_socket_attempts	UNIX_socket_attempts	bind_attempts	other_monitored_network_or_restricted_events	selected_path_checks	distinct_program_names_or_summary
+.3 comparison	asmlisting	stage2	0	0	0	0	none	stage2, objdump
+.3 comparison	bad	stage2	0	0	0	0	none	stage2
+.3 comparison	cached	stage2	0	0	0	0	none	stage2
+.3 comparison	compile	stage2	0	0	0	0	none	stage2
+.3 comparison	cpp	stage2	0	0	0	0	none	stage2
+.3 comparison	cppresult	cpp	0	0	0	0	none	cpp
+.3 comparison	diffopt	stage2	0	0	0	0	none	stage2, exe, O0, opt
+.3 comparison	help	stage2	0	0	0	0	none	stage2
+.3 comparison	hit	stage2	0	0	0	0	none	stage2
+.3 comparison	link	stage2	0	0	0	0	none	stage2
+.3 comparison	linked	linked	0	0	0	0	none	linked
+.3 comparison	mock-badsum	ftlc	0	0	0	0	none	ftlc, curl, cp
+.3 comparison	mock-badversion	ftlc	0	0	0	0	none	ftlc, curl, cp
+.3 comparison	mock-current	ftlc	0	0	0	0	none	ftlc, curl, cp
+.3 comparison	mock-duplicate	ftlc	0	0	0	0	none	ftlc, curl, cp
+.3 comparison	mock-latestcheck	ftlc	0	0	0	0	none	ftlc, curl, cp
+.3 comparison	mock-valid	ftlc	0	0	0	0	none	ftlc, curl, cp
+.3 comparison	pgo	stage2	0	0	0	0	none	stage2, sh, exe
+.3 comparison	pie	stage2	0	0	0	0	none	stage2
+.3 comparison	pieresult	hello-pie	0	0	0	0	none	hello-pie
+.3 comparison	plugins	stage2	0	0	0	0	none	stage2
+.3 comparison	preprocess	stage2	0	0	0	0	none	stage2
+.3 comparison	random	random	0	0	0	0	none	random
+.3 comparison	randomcompile	stage2	0	0	0	0	none	stage2
+.3 comparison	randomfail	random	0	0	0	0	none	random
+.3 comparison	result	hello	0	0	0	0	none	hello
+.3 comparison	rsp	stage2	0	0	0	0	none	stage2
+.3 comparison	run	stage2	0	0	0	0	none	stage2, exe, cached program
+.3 comparison	runhit	stage2	0	0	0	0	none	stage2, cached program
+.3 comparison	simple	stage2	0	0	0	0	none	stage2
+.3 comparison	stat	stage2	0	0	0	0	none	stage2
+.3 comparison	syntax	stage2	0	0	0	0	none	stage2
+.3 comparison	upcurl	stage2	2	2	0	0	none	stage2, curl
+.3 comparison	uphelp	stage2	0	0	0	0	none	stage2
+.3 comparison	upinvalid	stage2	0	0	0	0	none	stage2
+.3 comparison	uprsp	stage2	1	2	0	0	wget → /work/home/.netrc	stage2, wget
+.3 comparison	upwget	stage2	1	2	0	0	wget → /work/home/.netrc	stage2, wget
+.3 comparison	version	stage2	0	0	0	0	none	stage2
+.3 comparison	wgetcontrol	wget	1	2	0	0	none	wget
+.4 build and tests	boot	bash	0	2	0	0	bash → /etc/passwd, clang++ → /work/home/.config/clang/x86_64-unknown-linux-gnu-clang++.cfg, clang++ → /work/home/.config/clang/clang++.cfg, clang++ → /work/home/.config/clang/x86_64-unknown-linux-gnu.cfg	bash, clang++, clang-22, ld, stage0, sha256sum
+.4 build and tests	gen	bash	0	2	0	0	bash → /etc/passwd	bash, g++-15, head, cc1plus, as, collect2, ld, mkembed, cat, mkimage
+.4 build and tests	permissions	bash	0	2	0	0	bash → /etc/passwd	bash, stage2, stat
+.4 build and tests	self	bash	0	2	0	0	bash → /etc/passwd	bash, mkdir, stage1, mkembed, sha256sum, cut, stage2, cmp, stage3, sed
+.4 build and tests	sl-tests	bash	0	2	4	0	bash → /etc/passwd	Bash, standard utilities, GCC, G++, FTLC, test binaries
+.4 build and tests	symbols	bash	0	2	0	0	bash → /etc/passwd	bash, sha256sum, cut, stage2
+.4 direct checks	asmlisting	stage2	0	0	0	0	none	stage2, objdump
+.4 direct checks	bad	stage2	0	0	0	0	none	stage2
+.4 direct checks	cached	stage2	0	0	0	0	none	stage2
+.4 direct checks	compile	stage2	0	0	0	0	none	stage2
+.4 direct checks	cpp	stage2	0	0	0	0	none	stage2
+.4 direct checks	cppresult	cpp	0	0	0	0	none	cpp
+.4 direct checks	diffopt	stage2	0	0	0	0	none	stage2, exe, O0, opt
+.4 direct checks	help	stage2	0	0	0	0	none	stage2
+.4 direct checks	hit	stage2	0	0	0	0	none	stage2
+.4 direct checks	link	stage2	0	0	0	0	none	stage2
+.4 direct checks	linked	linked	0	0	0	0	none	linked
+.4 direct checks	pgo	stage2	0	0	0	0	none	stage2, sh, exe
+.4 direct checks	pie	stage2	0	0	0	0	none	stage2
+.4 direct checks	pieresult	hello-pie	0	0	0	0	none	hello-pie
+.4 direct checks	plugins	stage2	0	0	0	0	none	stage2
+.4 direct checks	preprocess	stage2	0	0	0	0	none	stage2
+.4 direct checks	random	random	0	0	0	0	none	random
+.4 direct checks	randomcompile	stage2	0	0	0	0	none	stage2
+.4 direct checks	randomfail	random	0	0	0	0	none	random
+.4 direct checks	result	hello	0	0	0	0	none	hello
+.4 direct checks	rsp	stage2	0	0	0	0	none	stage2
+.4 direct checks	run	stage2	0	0	0	0	none	stage2, exe, cached program
+.4 direct checks	runhit	stage2	0	0	0	0	none	stage2, cached program
+.4 direct checks	simple	stage2	0	0	0	0	none	stage2
+.4 direct checks	stat	stage2	0	0	0	0	none	stage2
+.4 direct checks	syntax	stage2	0	0	0	0	none	stage2
+.4 direct checks	upcurl	stage2	2	2	0	0	none	stage2, curl
+.4 direct checks	uphelp	stage2	0	0	0	0	none	stage2
+.4 direct checks	upinvalid	stage2	0	0	0	0	none	stage2
+.4 direct checks	uprsp	stage2	1	2	0	0	wget → /work/home/.netrc	stage2, wget
+.4 direct checks	upwget	stage2	1	2	0	0	wget → /work/home/.netrc	stage2, wget
+.4 direct checks	version	stage2	0	0	0	0	none	stage2
+.4 direct checks	wgetcontrol	wget	1	2	0	0	none	wget
+.4 downloader read test	companion	stage2	1	2	0	0	wget → /work/home/.netrc	stage2, wget
+.4 downloader read test	curl	stage2	2	2	0	0	none	stage2, curl
+.4 downloader read test	negative	wget	1	2	0	0	none	wget
+.4 offline update fixtures	badsum	ftlc	0	0	0	0	none	ftlc, curl, cp
+.4 offline update fixtures	badversion	ftlc	0	0	0	0	none	ftlc, curl, cp
+.4 offline update fixtures	current	ftlc	0	0	0	0	none	ftlc, curl, cp
+.4 offline update fixtures	duplicate	ftlc	0	0	0	0	none	ftlc, curl, cp
+.4 offline update fixtures	latestcheck	ftlc	0	0	0	0	none	ftlc, curl, cp
+.4 offline update fixtures	valid	ftlc	0	0	0	0	none	ftlc, curl, cp
+.4 plugins	ex-data-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins	ex-data-run	data	0	0	0	0	none	data
+.4 plugins	ex-layout-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins	ex-layout-run	layout	0	0	0	0	none	layout
+.4 plugins	ex-regex-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins	ex-regex-run	regex	0	0	0	0	none	regex
+.4 plugins	ex-si-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins	ex-si-run	si	0	0	0	0	none	si
+.4 plugins	ex-soa-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins	ex-soa-run	soa	0	0	0	0	none	soa
+.4 plugins	ex-sql-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins	ex-sql-run	sql	0	0	0	0	none	sql
+.4 plugins	plugin-build	env	0	0	0	0	none	env, sh, dirname, uname, mkdir, stage2, mkembed, mkimage, cut, grep, rm, ftlc-plugins, sha256sum
+.4 plugins	plugin-tests	sh	0	0	0	0	none	sh, dirname, ftlc-plugins, book, cmp, d_arg.dies, grep, sed, d_conv.dies, d_demo, plus 18 other names
+.4 plugins via .3	ex-data-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins via .3	ex-data-run	data	0	0	0	0	none	data
+.4 plugins via .3	ex-layout-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins via .3	ex-layout-run	layout	0	0	0	0	none	layout
+.4 plugins via .3	ex-regex-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins via .3	ex-regex-run	regex	0	0	0	0	none	regex
+.4 plugins via .3	ex-si-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins via .3	ex-si-run	si	0	0	0	0	none	si
+.4 plugins via .3	ex-soa-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins via .3	ex-soa-run	soa	0	0	0	0	none	soa
+.4 plugins via .3	ex-sql-compile	ftlc-plugins	0	0	0	0	none	ftlc-plugins
+.4 plugins via .3	ex-sql-run	sql	0	0	0	0	none	sql
+.4 plugins via .3	plugin-build	env	0	0	0	0	none	env, sh, dirname, uname, mkdir, stage2, mkembed, mkimage, cut, grep, rm, ftlc-plugins, sha256sum
+.4 plugins via .3	plugin-tests	sh	0	0	0	0	none	sh, dirname, ftlc-plugins, book, cmp, d_arg.dies, grep, sed, d_conv.dies, d_demo, plus 18 other names
+Local profiler with scratch output	stage1-prof	stage1-prof	0	0	0	0	stage1-prof → /w/prof.bin	stage1-prof
+Local rebuild comparison	seed	bash	0	2	0	0	bash → /etc/passwd	bash, seed, sha256sum, cut, stage1, sed
+Local rebuild comparison	stage-pgo	bash	0	2	0	0	bash → /etc/passwd	bash, stage-pgo, sha256sum, cut, stage1, sed
+Local rebuild comparison	stage1-prof	bash	0	2	0	0	bash → /etc/passwd, stage1-prof → /w/prof.bin	bash, stage1-prof, sha256sum, cut, stage1, sed
+Local rebuild comparison	stage1-zig	bash	0	2	0	0	bash → /etc/passwd	bash, stage1-zig, sha256sum, cut, stage1, sed
+Local sample checks	base-build-stage1-cached	base-build-stage1	0	0	0	0	none	base-build-stage1
+Local sample checks	base-build-stage1-compile	base-build-stage1	0	0	0	0	none	base-build-stage1
+Local sample checks	base-build-stage1-cpp	base-build-stage1	0	0	0	0	none	base-build-stage1
+Local sample checks	base-build-stage1-result	hello	0	0	0	0	none	hello
+Local sample checks	base-build-stage1-version	base-build-stage1	0	0	0	0	none	base-build-stage1
+Local sample checks	iss-build-stage1-cached	iss-build-stage1	0	0	0	0	none	iss-build-stage1
+Local sample checks	iss-build-stage1-compile	iss-build-stage1	0	0	0	0	none	iss-build-stage1
+Local sample checks	iss-build-stage1-cpp	iss-build-stage1	0	0	0	0	none	iss-build-stage1
+Local sample checks	iss-build-stage1-result	hello	0	0	0	0	none	hello
+Local sample checks	iss-build-stage1-version	iss-build-stage1	0	0	0	0	none	iss-build-stage1
+Local sample checks	seed-cached	seed	0	0	0	0	none	seed
+Local sample checks	seed-compile	seed	0	0	0	0	none	seed
+Local sample checks	seed-cpp	seed	0	0	0	0	none	seed
+Local sample checks	seed-result	hello	0	0	0	0	none	hello
+Local sample checks	seed-version	seed	0	0	0	0	none	seed
+Local sample checks	self-build-stage1-cached	self-build-stage1	0	0	0	0	none	self-build-stage1
+Local sample checks	self-build-stage1-compile	self-build-stage1	0	0	0	0	none	self-build-stage1
+Local sample checks	self-build-stage1-cpp	self-build-stage1	0	0	0	0	none	self-build-stage1
+Local sample checks	self-build-stage1-result	hello	0	0	0	0	none	hello
+Local sample checks	self-build-stage1-version	self-build-stage1	0	0	0	0	none	self-build-stage1
+Local sample checks	stage-pgo-cached	stage-pgo	0	0	0	0	none	stage-pgo
+Local sample checks	stage-pgo-compile	stage-pgo	0	0	0	0	none	stage-pgo
+Local sample checks	stage-pgo-cpp	stage-pgo	0	0	0	0	none	stage-pgo
+Local sample checks	stage-pgo-result	hello	0	0	0	0	none	hello
+Local sample checks	stage-pgo-version	stage-pgo	0	0	0	0	none	stage-pgo
+Local sample checks	stage1-cached	stage1	0	0	0	0	none	stage1
+Local sample checks	stage1-compile	stage1	0	0	0	0	none	stage1
+Local sample checks	stage1-cpp	stage1	0	0	0	0	none	stage1
+Local sample checks	stage1-prof-cached	stage1-prof	0	0	0	0	stage1-prof → /w/prof.bin	stage1-prof
+Local sample checks	stage1-prof-compile	stage1-prof	0	0	0	0	stage1-prof → /w/prof.bin	stage1-prof
+Local sample checks	stage1-prof-cpp	stage1-prof	0	0	0	0	stage1-prof → /w/prof.bin	stage1-prof
+Local sample checks	stage1-prof-result	hello	0	0	0	0	none	hello
+Local sample checks	stage1-prof-version	stage1-prof	0	0	0	0	stage1-prof → /w/prof.bin	stage1-prof
+Local sample checks	stage1-result	hello	0	0	0	0	none	hello
+Local sample checks	stage1-version	stage1	0	0	0	0	none	stage1
+Local sample checks	stage1-zig-cached	stage1-zig	0	0	0	0	none	stage1-zig
+Local sample checks	stage1-zig-compile	stage1-zig	0	0	0	0	none	stage1-zig
+Local sample checks	stage1-zig-cpp	stage1-zig	0	0	0	0	none	stage1-zig
+Local sample checks	stage1-zig-result	hello	0	0	0	0	none	hello
+Local sample checks	stage1-zig-version	stage1-zig	0	0	0	0	none	stage1-zig
+Local sample checks	stage1.thp-cached	stage1.thp	0	0	0	0	none	stage1.thp
+Local sample checks	stage1.thp-compile	stage1.thp	0	0	0	0	none	stage1.thp
+Local sample checks	stage1.thp-cpp	stage1.thp	0	0	0	0	none	stage1.thp
+Local sample checks	stage1.thp-result	hello	0	0	0	0	none	hello
+Local sample checks	stage1.thp-version	stage1.thp	0	0	0	0	none	stage1.thp
+Local sample checks	stage1g-cached	stage1g	0	0	0	0	none	stage1g
+Local sample checks	stage1g-compile	stage1g	0	0	0	0	none	stage1g
+Local sample checks	stage1g-cpp	stage1g	0	0	0	0	none	stage1g
+Local sample checks	stage1g-result	hello	0	0	0	0	none	hello
+Local sample checks	stage1g-version	stage1g	0	0	0	0	none	stage1g
+Local sample checks	stage1o-cached	stage1o	0	0	0	0	none	stage1o
+Local sample checks	stage1o-compile	stage1o	0	0	0	0	none	stage1o
+Local sample checks	stage1o-cpp	stage1o	0	0	0	0	none	stage1o
+Local sample checks	stage1o-result	hello	0	0	0	0	none	hello
+Local sample checks	stage1o-version	stage1o	0	0	0	0	none	stage1o
+Local sample checks	stage2-cached	stage2	0	0	0	0	none	stage2
+Local sample checks	stage2-compile	stage2	0	0	0	0	none	stage2
+Local sample checks	stage2-cpp	stage2	0	0	0	0	none	stage2
+Local sample checks	stage2-result	hello	0	0	0	0	none	hello
+Local sample checks	stage2-version	stage2	0	0	0	0	none	stage2
+Local sample checks	up055-build-stage1-cached	up055-build-stage1	0	0	0	0	none	up055-build-stage1
+Local sample checks	up055-build-stage1-compile	up055-build-stage1	0	0	0	0	none	up055-build-stage1
+Local sample checks	up055-build-stage1-cpp	up055-build-stage1	0	0	0	0	none	up055-build-stage1
+Local sample checks	up055-build-stage1-result	hello	0	0	0	0	none	hello
+Local sample checks	up055-build-stage1-version	up055-build-stage1	0	0	0	0	none	up055-build-stage1
+Local update recorder	base-build-stage1	base-build-stage1	0	0	0	0	none	base-build-stage1, curl
+Local update recorder	iss-build-stage1	iss-build-stage1	0	0	0	0	none	iss-build-stage1, curl
+Local update recorder	seed	seed	0	0	0	0	none	seed, curl
+Local update recorder	self-build-stage1	self-build-stage1	0	0	0	0	none	self-build-stage1, curl
+Local update recorder	stage-pgo	stage-pgo	0	0	0	0	none	stage-pgo, curl
+Local update recorder	stage1	stage1	0	0	0	0	none	stage1, curl
+Local update recorder	stage1-prof	stage1-prof	0	0	0	0	stage1-prof → /w/prof.bin	stage1-prof, curl
+Local update recorder	stage1-zig	stage1-zig	0	0	0	0	none	stage1-zig, curl
+Local update recorder	stage1.thp	stage1.thp	0	0	0	0	none	stage1.thp, curl
+Local update recorder	stage1g	stage1g	0	0	0	0	none	stage1g, curl
+Local update recorder	stage1o	stage1o	0	0	0	0	none	stage1o, curl
+Local update recorder	stage2	stage2	0	0	0	0	none	stage2, curl
+Local update recorder	up055-build-stage1	up055-build-stage1	0	0	0	0	none	up055-build-stage1, curl

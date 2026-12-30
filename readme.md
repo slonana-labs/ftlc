@@ -12,11 +12,18 @@ FTLC is a fast C23 and C++23 compiler with its own runtime and library.
 
 ## Install
 
+For the Slonana fork, use the [fork's releases](https://github.com/slonana-labs/ftlc/releases)
+or [build from source](docs/build.md). The [security audit](docs/security-audit/README.md)
+covers the compiler, both installers and the verified release binaries.
+
+The command below installs **upstream FTLC from Rysana**.
+
 ```sh
 curl -fsSL https://ftlc.sh | bash
 ```
 
-This release has binaries for x86-64 (2013+) Linux and, experimental, arm64 Linux, macOS on Apple silicon and x86-64 Windows. On other machines, [build from source](docs/build.md).
+Upstream provides binaries for x86-64 (2013+) Linux and experimental builds for arm64 Linux,
+macOS on Apple silicon and x86-64 Windows.
 
 ## More
 
