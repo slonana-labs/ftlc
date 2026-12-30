@@ -19,8 +19,8 @@ using string = std::string;
 
 // a slice: copies share the elements, and append grows in place while this slice ends the buffer
 template <class T> struct Array {
-  // an outgrown buffer stays alive, so a pointer or ref into it stays valid, as under D's collector
-  struct Buf { std::unique_ptr<T[]> p; std::shared_ptr<Buf> older; unsigned long used = 0, cap = 0; };
+  // the last few outgrown buffers stay alive, so a pointer or ref taken just before an append stays valid
+  struct Buf { std::shared_ptr<T[]> p, older[8]; unsigned long used = 0, cap = 0; };
   std::shared_ptr<Buf> b;
   unsigned long off = 0, len = 0;
   Array() {}
@@ -50,7 +50,11 @@ template <class T> struct Array {
     auto nb = std::make_shared<Buf>();
     nb->p.reset(new T[cap]());
     for (unsigned long i = 0; i < len; ++i) nb->p[i] = begin()[i];
-    nb->used = len, nb->cap = cap, nb->older = b;
+    nb->used = len, nb->cap = cap;
+    if (b) {
+      nb->older[0] = b->p;
+      for (int k = 1; k < 8; ++k) nb->older[k] = b->older[k - 1];
+    }
     b = nb, off = 0;
   }
   void push(T v) { grow(len + 1); b->p[off + len] = std::move(v); b->used = off + ++len; }
@@ -99,6 +103,12 @@ template <class... A> struct Lit {
   auto operator()() { return v; }
 };
 template <class... A> Lit(A...) -> Lit<A...>;
+template <class L> auto take(L l) { return l(); }
+// what an `out` parameter starts from: D's init of an enum is its first member
+template <class T> T init_of(const T& v) {
+  if constexpr (std::is_enum_v<T>) return first_of(v);
+  else return T{};
+}
 
 // an index or bound that used `$` is a function of the length
 template <class A, class I> decltype(auto) pick(A&& a, const I& i) {
@@ -322,7 +332,15 @@ template <class A, class B> bool below(const A& a, const B& b) {
   else return a < b;
 }
 template <class A, class B> auto max(const A& a, const B& b) { using C = std::common_type_t<A, B>; return below(a, b) ? (C)b : (C)a; }
-template <class A, class B> auto min(const A& a, const B& b) { using C = std::common_type_t<A, B>; return below(b, a) ? (C)b : (C)a; }
+template <class A, class B> auto min(const A& a, const B& b) {
+  if constexpr (counts<A> && counts<B> && std::is_signed_v<A> != std::is_signed_v<B>) {
+    using C = std::make_signed_t<std::common_type_t<A, B>>;
+    return below(b, a) ? (C)b : (C)a;
+  } else {
+    using C = std::common_type_t<A, B>;
+    return below(b, a) ? (C)b : (C)a;
+  }
+}
 inline void check(bool ok, const char* msg = "Assertion failure") {
   if (!ok) std::fprintf(stderr, "%s\n", msg), std::exit(1);
 }

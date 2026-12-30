@@ -87,9 +87,12 @@ static void statements(const Unit& u, Toks& t) {
             i += 4;
             continue;
         }
-        // a function's name alone is a call anywhere; `&name` is its address
-        if (t[i].kind == K::Ident && has(u.funcs, t[i].text) && !t[i + 1].is("(")
-            && !(i && (t[i - 1].is("&") || t[i - 1].is(".") || t[i - 1].is("->") || u.type(t[i - 1])))) {
+        // a function's name alone is a call anywhere; `&name` is its address, `a & name` is not
+        bool address = i && t[i - 1].is("&")
+                       && !(i >= 2 && (t[i - 2].kind == K::Number || t[i - 2].kind == K::Char || t[i - 2].is(")") || t[i - 2].is("]")
+                                       || (t[i - 2].kind == K::Ident && !u.type(t[i - 2]) && !t[i - 2].is("return"))));
+        if (t[i].kind == K::Ident && has(u.funcs, t[i].text) && !t[i + 1].is("(") && !address
+            && !(i && (t[i - 1].is(".") || t[i - 1].is("->") || u.type(t[i - 1])))) {
             splice(t, i + 1, i + 1, {punct("(", t[i].at), punct(")", t[i].at)});
             continue;
         }
@@ -152,6 +155,21 @@ void provide(const FileIn& in, Out& out) {
         for (++n; t[n].is("*"); ++n) {}
         if (t[n].kind == K::Ident && t[n + 1].is("(")) u.funcs.push_back(t[n].text);
     }
+    // a bare name is a call, so a variable cannot share one with a function
+    for (usize i = 0; t[i].kind != K::End; ++i) {
+        if (!u.type(t[i])) continue;
+        usize n = i + 1;
+        while (t[n].is("*")) ++n;
+        for (int depth = 0; t[n].kind == K::Ident && !t[n + 1].is("(");) {
+            if (has(u.funcs, t[n].text)) return in.error(t[n].at, "a variable with the name of a function is not supported");
+            // the next name in `I64 a, b;`
+            for (++n; t[n].kind != K::End && (depth || (!t[n].is(",") && !t[n].is(";") && !t[n].is(")"))); ++n)
+                if (t[n].is("(") || t[n].is("[") || t[n].is("{")) ++depth;
+                else if (t[n].is(")") || t[n].is("]") || t[n].is("}")) --depth;
+            if (!t[n].is(",") || u.type(t[n + 1])) break;
+            for (++n; t[n].is("*"); ++n) {}
+        }
+    }
     // HolyC reads 5<i<10 as a range test, and binds shifts and then & ^ | tighter than C does:
     // refuse what C++ would read differently. Brackets start an expression of their own.
     struct Seen {
@@ -162,7 +180,8 @@ void provide(const FileIn& in, Out& out) {
     for (usize i = 0; t[i].kind != K::End; ++i) {
         const String& s = t[i].text;
         bool binary = i && (t[i - 1].kind == K::Number || t[i - 1].kind == K::Char || t[i - 1].is(")") || t[i - 1].is("]")
-                            || (t[i - 1].kind == K::Ident && !u.type(t[i - 1]) && !t[i - 1].is("return")));
+                            || (t[i - 1].kind == K::Ident && !u.type(t[i - 1]) && !t[i - 1].is("return")
+                                && !t[i - 1].is("else") && !t[i - 1].is("do")));
         if (s == "(" || s == "[") {
             stack.push_back(seen), seen = {};
         } else if (s == ")" || s == "]") {

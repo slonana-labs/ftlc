@@ -33,7 +33,7 @@ struct Unit {
 // whether the token ends an expression, so `~` after it joins and `[` after it indexes
 static bool ends_value(const Unit& u, const Tk& k) {
     if (k.kind == K::Str || k.kind == K::Number || k.kind == K::Char || k.is(")") || k.is("]")) return true;
-    if (k.text.starts_with("__d::Lit")) return false;
+    if (k.text == "__d::Lit" || k.text == "__d::take") return false;
     return k.kind == K::Ident && !u.type(k) && !k.is("return") && !k.is("case") && !k.is("in") && !k.is("else");
 }
 // the first token of the postfix expression that ends just before i
@@ -136,6 +136,7 @@ static void types(Unit& u, Toks& t) {
         for (const Names& n : builtin)
             if (t[i].is(n.to) && t[i + 1].is(".") && (t[i + 2].is("max") || t[i + 2].is("min"))) {
                 if (t[i].text == "float" || t[i].text == "double" || t[i].text == "long double") return u.no(t[i + 2], "a floating type's .max and .min");
+                if (t[i].text == "char") return u.no(t[i + 2], "char.max and char.min");
                 Tk k = word((t[i + 2].is("max") ? "__d::max_of<" : "__d::min_of<") + t[i].text + ">", t[i].at);
                 splice(t, i, i + 3, {k});
                 break;
@@ -217,8 +218,8 @@ static void expressions(Unit& u, Toks& t) {
             else {
                 // a braced list, so the elements are evaluated left to right
                 t[m] = punct("}", t[m].at);
-                splice(t, m + 1, m + 1, {punct("(", at), punct(")", at)});
-                splice(t, i, i + 1, {word("__d::Lit", at), punct("{", at)});
+                splice(t, m + 1, m + 1, {punct(")", at)});
+                splice(t, i, i + 1, {word("__d::take", at), punct("(", at), word("__d::Lit", at), punct("{", at)});
             }
             continue;
         }
@@ -352,10 +353,11 @@ static void parameters(Toks& t) {
             while (t[body].kind != K::End && !t[body].is("{") && !t[body].is(";")) ++body;
             if (t[body].is("{")) {
                 Tk name = t[e - 1];
-                splice(t, body + 1, body + 1, {name, punct("=", name.at), punct("{", name.at), punct("}", name.at), punct(";", name.at)});
+                splice(t, body + 1, body + 1, {name, punct("=", name.at), word("__d::init_of", name.at), punct("(", name.at), name,
+                                            punct(")", name.at), punct(";", name.at)});
             }
         }
-        splice(t, e - 1, e - 1, {punct("&", t[i].at)});
+        if (ref) splice(t, e - 1, e - 1, {punct("&", t[i].at)});
         if (in) t[i] = word("const", t[i].at);
         else splice(t, i, i + 1, {});
     }
@@ -427,7 +429,11 @@ static String names_of(const Toks& part) {
             r += "if (v == " + name + "::" + part[k].text + ") return \"" + part[k].text + "\";";
         else if (part[k].is("(")) k = match(part, k);
     }
-    return r + "return __d::str((long long)v);}";
+    r += "return __d::str((long long)v);}";
+    usize m = b + 1;
+    while (m < part.size() && part[m].kind != K::Ident) ++m;
+    if (m < part.size()) r += "inline " + name + " first_of(" + name + ") { return " + name + "::" + part[m].text + "; }";
+    return r;
 }
 
 void provide(const FileIn& in, Out& out) {
@@ -454,6 +460,12 @@ void provide(const FileIn& in, Out& out) {
     Toks decls, protos, structs, rest;
     String printers;
     String entry = stem(in.path) + "_main";
+    Vec<String> late;  // names defined after the types: functions, and constants that use them
+    for (Item it : items(t)) {
+        usize p = it.b;
+        while (p < it.e && !t[p].is("(") && !t[p].is("=") && !t[p].is("{")) ++p;
+        if (p > it.b && p < it.e && t[p].is("(") && t[p - 1].kind == K::Ident && !t[it.b].is("struct")) late.push_back(t[p - 1].text);
+    }
     for (Item it : items(t)) {
         u32 at = t[it.b].at;
         Toks part = slice(t, it.b, it.e);
@@ -480,7 +492,11 @@ void provide(const FileIn& in, Out& out) {
             continue;
         }
         bool literal = part[0].is("constexpr");
-        for (const Tk& k : part) literal &= !k.is("(");
+        for (usize k = 1; literal && k < part.size(); ++k)
+            if (part[k].kind == K::Ident && u.has(late, part[k].text)) literal = false;
+        if (!literal && part[0].is("constexpr") && part.size() > 2)
+            for (usize k = 1; k + 1 < part.size(); ++k)
+                if (part[k + 1].is("=")) late.push_back(part[k].text);
         if (literal) {
             append(decls, part);
             continue;

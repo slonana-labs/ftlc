@@ -200,8 +200,9 @@ inline V divide(const Args& a, bool down) {
 }
 inline V floor_(const Args& a) { return divide(a, true); }
 inline V truncate_(const Args& a) { return divide(a, false); }
-inline V mod(const Args& a) { arity(a, 2, 2); return sub({a[0], mul({a[1], floor_(a)})}); }
-inline V rem(const Args& a) { arity(a, 2, 2); return sub({a[0], mul({a[1], truncate_(a)})}); }
+inline bool by_minus_one(const Args& a) { return is(a[0], T::Int) && is(a[1], T::Int) && a[1].p->i == -1; }
+inline V mod(const Args& a) { arity(a, 2, 2); if (by_minus_one(a)) return num(0); return sub({a[0], mul({a[1], floor_(a)})}); }
+inline V rem(const Args& a) { arity(a, 2, 2); if (by_minus_one(a)) return num(0); return sub({a[0], mul({a[1], truncate_(a)})}); }
 inline V abs_(const Args& a) { arity(a, 1, 1); return real(a[0]) < 0 ? sub({a[0]}) : a[0]; }
 inline V max_(const Args& a) { V r = arg(a, 0); for (const V& v : a) if (truth(gt({v, r}))) r = v; return r; }
 inline V min_(const Args& a) { V r = arg(a, 0); for (const V& v : a) if (truth(lt({v, r}))) r = v; return r; }
@@ -404,7 +405,10 @@ inline V make_hash_table(const Args& a) {
   V h = make(T::Table);
   if (!a.empty()) {
     if (a.size() != 2 || !is(a[0], T::Sym) || a[0].p->s != ":TEST") die("make-hash-table: only :test is supported");
-    bool equal = is(a[1], T::Fun) ? truth(call(a[1], {str("a"), str("a")})) : is(a[1], T::Sym) && a[1].p->s == "EQUAL";
+    bool equal = false;
+    if (is(a[1], T::Fun)) equal = truth(call(a[1], {str("a"), str("a")}));
+    else if (is(a[1], T::Sym) && (a[1].p->s == "EQUAL" || a[1].p->s == "EQ" || a[1].p->s == "EQL")) equal = a[1].p->s == "EQUAL";
+    else die("make-hash-table: only eq, eql and equal tests are supported");
     h.p->i = equal;
   }
   return h;

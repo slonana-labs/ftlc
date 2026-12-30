@@ -319,10 +319,9 @@ struct Compiler {
     }
 
     // incf, decf, push and pop read and write one place: its subforms are evaluated once
-    template <class Make> String once(const Form& place, const Vec<String>& scope, Make make) {
+    template <class Make> String once(const Form& place, const Vec<String>& scope, Make make, String binds = String()) {
         Form p = place;
         Vec<String> inner = scope;
-        String binds;
         if (p.kind == F::List)
             for (usize k = 1; k < p.list.size(); ++k) {
                 if (p.list[k].kind != F::List) continue;
@@ -499,10 +498,12 @@ struct Compiler {
         }
         if (h.is("push")) {
             if (!at_least(3)) return "";
-            String item = expr(v[1], scope);
-            return once(v[2], scope, [&](const Form& p, const Vec<String>& s) {
-                return setf_one(p, "__cl::cons_({" + item + ", " + expr(p, s) + "})", s);
-            });
+            String item = "%t" + std::to_string(next_temp++), first = "__cl::Var " + mangle(item, "l_") + " = __cl::var(" + expr(v[1], scope) + ");";
+            Vec<String> with = scope;
+            with.push_back(item);
+            return once(v[2], with, [&](const Form& p, const Vec<String>& s) {
+                return setf_one(p, "__cl::cons_({" + expr({F::Symbol, item, p.at, {}}, s) + ", " + expr(p, s) + "})", s);
+            }, first);
         }
         if (h.is("pop")) {
             if (!at_least(2)) return "";
