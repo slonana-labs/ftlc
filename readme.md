@@ -1,6 +1,6 @@
-# FTLC
+# lessvm
 
-FTLC is a fast C23 and C++23 compiler with its own runtime and library.
+lessvm is a fast C23 and C++23 compiler with its own runtime and library.
 
 - Tested against GCC and Clang on tens of millions of programs and real-world projects.
 - Zero dependencies; static executables for x86-64 Linux (best support), arm64 Linux, macOS,
